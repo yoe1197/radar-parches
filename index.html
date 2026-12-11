@@ -59,6 +59,47 @@
   .axes{display:flex;gap:4px;align-items:center;color:var(--mut);font-size:12px}
   #toast{position:fixed;bottom:58px;left:50%;transform:translateX(-50%);padding:8px 14px;z-index:9;display:none}
   .range{display:inline-flex;align-items:center;gap:6px}.range input{width:90px;padding:0;accent-color:var(--sb)}
+  /* identidad en controles nativos: desplegables, fechas, deslizadores, barras de desplazamiento y hovers */
+  :root{color-scheme:dark}
+  ::selection{background:rgba(0,255,156,.28);color:#fff}
+  *{scrollbar-width:thin;scrollbar-color:rgba(62,207,142,.5) transparent}
+  ::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-corner{background:transparent}
+  ::-webkit-scrollbar-thumb{background:linear-gradient(180deg,rgba(62,207,142,.55),rgba(34,211,238,.45));border-radius:8px;border:2px solid transparent;background-clip:padding-box}
+  ::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,#3ecf8e,#22d3ee);background-clip:padding-box}
+  select{appearance:none;-webkit-appearance:none;cursor:pointer;padding:6px 28px 6px 10px;background:rgba(12,16,15,.72) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2300ff9c' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 9px center/10px 6px;backdrop-filter:blur(10px)}
+  select:hover{border-color:rgba(62,207,142,.5);background-color:rgba(62,207,142,.1);box-shadow:0 0 12px rgba(62,207,142,.18)}
+  select option{background:#0a0f0e;color:#ededed}select option:checked{background:#103a2c;color:#c9ffe9}select option:hover{background:#0f2f2a}
+  input[type=date]{color-scheme:dark;cursor:pointer}
+  input[type=date]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.85;filter:invert(73%) sepia(62%) saturate(520%) hue-rotate(100deg) brightness(105%)}
+  input::placeholder{color:#6f7876}
+  input:hover,select:hover{border-color:rgba(62,207,142,.4)}
+  input[type=range]{-webkit-appearance:none;appearance:none;height:4px;border-radius:4px;border:none;padding:0;background:linear-gradient(90deg,var(--sb),var(--cy));box-shadow:0 0 8px rgba(0,255,156,.3);cursor:pointer}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#050807;border:2px solid var(--neo);box-shadow:0 0 10px rgba(0,255,156,.75)}
+  input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:#050807;border:2px solid var(--neo);box-shadow:0 0 10px rgba(0,255,156,.75)}
+  :focus-visible{outline:2px solid rgba(34,211,238,.7);outline-offset:2px}
+  button:disabled{opacity:.55;cursor:wait}
+  button:active,.chip:active,.opt:active,.qchip:active{transform:translateY(1px)}
+  .row{transition:background .15s,box-shadow .15s}.row:hover{background:rgba(62,207,142,.08);box-shadow:inset 2px 0 0 var(--neo)}
+  .tab{transition:all .15s}.tab:hover{color:var(--tx);background:rgba(255,255,255,.05)}
+  .chip,.opt,.qchip,.seg span,.tag{transition:all .15s}.seg span:hover{color:var(--tx)}
+  .chip:hover{box-shadow:0 0 12px rgba(34,211,238,.2)}
+  #ticker span:hover b{text-shadow:0 0 12px var(--neo)}#ticker span:hover .mut{color:var(--tx)}
+  .term:hover{color:#bff6ff;border-bottom-color:var(--neo)}
+  .glass{transition:border-color .2s}.glass:hover{border-color:rgba(62,207,142,.18)}
+  /* desplegable propio */
+  .dd{position:relative;display:inline-flex}
+  .dd-native{position:absolute!important;opacity:0;pointer-events:none;width:1px!important;height:1px!important;padding:0!important;border:0!important}
+  .dd-btn{white-space:nowrap;padding:6px 28px 6px 10px;text-align:left;background:rgba(12,16,15,.72) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2300ff9c' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 9px center/10px 6px}
+  .dd-btn:hover{background-color:rgba(62,207,142,.1)}
+  .dd-list{position:fixed;z-index:60;display:none;max-height:260px;overflow:auto;padding:5px;border-radius:12px;background:rgba(10,14,13,.82)!important;border-color:rgba(62,207,142,.3)!important;box-shadow:0 0 0 1px rgba(0,255,156,.08),0 14px 40px rgba(0,0,0,.6),0 0 24px rgba(0,255,156,.12)!important}
+  .dd-list.open{display:block;animation:ddIn .12s ease-out}
+  @keyframes ddIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+  .dd-opt{padding:7px 12px;border-radius:8px;cursor:pointer;white-space:nowrap;display:flex;justify-content:space-between;gap:14px}
+  .dd-opt.act{background:rgba(62,207,142,.14);box-shadow:inset 2px 0 0 var(--neo)}
+  .dd-opt.sel{color:#c9ffe9}.dd-opt.sel::after{content:"✓";color:var(--neo);text-shadow:0 0 8px var(--neo)}
+  header button{white-space:nowrap}
+  header .sub{flex:1 1 auto;min-width:0}
+  #axsel{display:none;align-items:center;gap:5px}#axsel.on{display:inline-flex}
   /* apoyos del asistente */
   .tools{padding:8px 10px 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
   .seg{display:flex;gap:3px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:10px;padding:3px}
@@ -98,10 +139,9 @@
   <img id="logo" src="logo.svg" alt="">
   <h1>Radar de <em>parches</em></h1>
   <div class="sub" id="status">Cargando KEV + EPSS…</div>
-  <div class="sp"></div>
   <div class="axes">
     <button id="mode">Ver por ejes</button>
-    <span id="axsel" style="display:none">X <select id="ax"></select> Y <select id="ay"></select> Z <select id="az"></select></span>
+    <span id="axsel">X <select id="ax"></select> Y <select id="ay"></select> Z <select id="az"></select></span>
   </div>
   <button id="sync" class="pri">Sincronizar CISA + FIRST</button>
 </header>
@@ -162,5 +202,6 @@
 <script src="app.js" defer></script>
 <script src="asistente.js" defer></script>
 <script src="ayuda.js" defer></script>
+<script src="ui.js" defer></script>
 </body>
 </html>

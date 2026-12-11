@@ -157,9 +157,21 @@ const Graph = ForceGraph3D()($("graph"))
   .linkDirectionalParticles((l) => l.particles || 0)
   .linkDirectionalParticleWidth(1.8)
   .linkDirectionalParticleColor(() => C.neo)
-  .onNodeClick((n) => select(n, true));
+  .onNodeClick((n) => select(n, true))
+  .onNodeHover((n) => hover(n));
 Graph.d3Force("charge").strength(-45);
 Graph.scene().fog = new THREE.FogExp2(0x000000, 0.0011);
+// hover: el nodo y sus conexiones se iluminan en neón
+let hovered = null;
+const touches = (l, n) => n && (l.source === n || l.target === n || l.source?.id === n.id || l.target?.id === n.id);
+function hover(n) {
+  if (n === hovered) return;
+  if (hovered?._parts) hovered._parts.glow.scale.multiplyScalar(1 / 1.6);
+  hovered = n || null;
+  if (hovered?._parts) hovered._parts.glow.scale.multiplyScalar(1.6);
+  $("graph").style.cursor = n ? "pointer" : "";
+  Graph.linkWidth((l) => (touches(l, hovered) ? 1.2 : l.w || 0)).linkColor((l) => (touches(l, hovered) ? C.neo : l.color));
+}
 refreshVis();
 
 function upsertNode(spec) {
@@ -229,8 +241,9 @@ function applyAxes() {
 $("mode").onclick = () => {
   axesMode = !axesMode;
   $("mode").textContent = axesMode ? "Ver como red" : "Ver por ejes";
-  $("axsel").style.display = axesMode ? "inline" : "none";
+  $("axsel").classList.toggle("on", axesMode);
   applyAxes(); Graph.d3ReheatSimulation();
+  setTimeout(() => Graph.zoomToFit(900, 70, (n) => visible(n)), 700);
 };
 for (const id of ["ax", "ay", "az"]) $(id).onchange = () => { applyAxes(); Graph.d3ReheatSimulation(); };
 
