@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radar de parches · KEV + EPSS en 3D</title>
+<meta name="description" content="Radar de parches: cruza la infraestructura de tu equipo de TI con CISA KEV y FIRST EPSS, ordena qué parchar primero y coordina las ventanas de mantenimiento en vivo.">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<style>
+  /* identidad: la misma que app.html */
+  :root{--bg:#000;--glass:rgba(12,16,15,.58);--line:rgba(255,255,255,.09);--tx:#ededed;--mut:#8f9795;
+    --sb:#3ecf8e;--neo:#00ff9c;--cy:#22d3ee;--red:#ff2d6f;--amb:#ffb547;--low:#7c8a89;--pur:#b388ff}
+  :root{color-scheme:dark}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth;scroll-padding-top:84px;-webkit-text-size-adjust:100%}
+  html,body{margin:0;color:var(--tx);font:15px/1.6 Inter,system-ui,-apple-system,Segoe UI,sans-serif;background:#000}
+  body{overflow-x:hidden;min-height:100vh;
+    background:radial-gradient(1200px 700px at 70% 15%,rgba(62,207,142,.09),transparent 60%),radial-gradient(900px 600px at 15% 95%,rgba(34,211,238,.07),transparent 60%),#000;background-attachment:fixed}
+  .glass{background:var(--glass);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);border:1px solid var(--line);border-radius:14px;
+    box-shadow:0 0 0 1px rgba(62,207,142,.05),0 12px 40px rgba(0,0,0,.55)}
+  .glass{transition:border-color .2s}.glass:hover{border-color:rgba(62,207,142,.18)}
+  ::selection{background:rgba(0,255,156,.28);color:#fff}
+  *{scrollbar-width:thin;scrollbar-color:rgba(62,207,142,.5) transparent}
+  ::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-corner{background:transparent}
+  ::-webkit-scrollbar-thumb{background:linear-gradient(180deg,rgba(62,207,142,.55),rgba(34,211,238,.45));border-radius:8px;border:2px solid transparent;background-clip:padding-box}
+  ::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,#3ecf8e,#22d3ee);background-clip:padding-box}
+  :focus-visible{outline:2px solid rgba(34,211,238,.7);outline-offset:2px}
+  a{color:inherit}
+  /* botones: mismos estilos que app.html; aquí también como enlaces */
+  button,input,select{font:inherit;color:var(--tx)}
+  button,.btn{font:inherit;color:var(--tx);background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:9px;padding:6px 10px;cursor:pointer;transition:all .15s;
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;white-space:nowrap;line-height:1.45;-webkit-tap-highlight-color:transparent}
+  button:hover,.btn:hover{background:rgba(62,207,142,.12);border-color:rgba(62,207,142,.45)}
+  .btn.pri,button.pri{background:rgba(62,207,142,.16);color:#d9fff0;border-color:rgba(62,207,142,.55);box-shadow:0 0 18px rgba(62,207,142,.25)}
+  .btn.pri:hover,button.pri:hover{background:rgba(62,207,142,.28)}
+  .btn.go{background:linear-gradient(135deg,#3ecf8e,#00ff9c);color:#03130b;border:1px solid transparent;font-weight:700;box-shadow:0 0 16px rgba(0,255,156,.3)}
+  .btn.go:hover{box-shadow:0 0 26px rgba(0,255,156,.5);filter:brightness(1.06);background:linear-gradient(135deg,#3ecf8e,#00ff9c)}
+  .btn.ghost{background:transparent;border-color:rgba(255,255,255,.14);color:var(--mut)}.btn.ghost:hover{color:var(--tx);border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.04)}
+  .btn.lg{padding:11px 20px;border-radius:11px;font-size:15px}
+  .btn:active,button:active{transform:translateY(1px)}
+  .btn .ar{transition:transform .15s}.btn:hover .ar{transform:translateX(3px)}
+  /* switch de idioma (copiado de app.html) */
+  .lang{position:relative;display:inline-flex;align-items:center;flex:none;height:30px;padding:3px;border-radius:99px;border:1px solid var(--line);background:rgba(255,255,255,.04);cursor:pointer;user-select:none}
+  .lang span{position:relative;z-index:1;width:34px;text-align:center;font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--mut);transition:color .2s}
+  .lang::before{content:"";position:absolute;top:3px;bottom:3px;left:3px;width:34px;border-radius:99px;background:rgba(62,207,142,.2);border:1px solid rgba(0,255,156,.6);box-shadow:0 0 12px rgba(0,255,156,.35);transition:transform .22s ease}
+  .lang[data-lang="en"]::before{transform:translateX(34px)}
+  .lang[data-lang="es"] span[data-l="es"],.lang[data-lang="en"] span[data-l="en"]{color:#d9fff0}
+  .lang:hover{border-color:rgba(62,207,142,.45)}
+
+  /* fondo: red de nodos que reacciona al scroll */
+  #bg{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;display:block}
+  #veil{position:fixed;inset:0;z-index:1;pointer-events:none;
+    background:radial-gradient(130% 90% at 50% 50%,transparent 55%,rgba(0,0,0,.6) 100%),linear-gradient(90deg,rgba(0,0,0,.5) 0%,rgba(0,0,0,.18) 46%,transparent 70%)}
+
+  /* header */
+  .top{position:fixed;top:12px;left:12px;right:12px;height:54px;display:flex;align-items:center;gap:12px;padding:0 10px 0 14px;z-index:20;max-width:1240px;margin:0 auto}
+  .brand{display:flex;align-items:center;gap:10px;text-decoration:none;min-width:0}
+  .brand img{width:30px;height:30px;flex:none;filter:drop-shadow(0 0 8px rgba(0,255,156,.45))}
+  .brand b{font-size:15px;font-weight:600;letter-spacing:-.01em;white-space:nowrap}
+  .brand em{font-style:normal;color:var(--sb);text-shadow:0 0 14px rgba(62,207,142,.6)}
+  .nav{display:flex;gap:2px;margin-left:10px}
+  .nav a{font-size:13px;color:var(--mut);text-decoration:none;padding:6px 10px;border-radius:8px;transition:all .15s;white-space:nowrap}
+  .nav a:hover{color:var(--tx);background:rgba(255,255,255,.05)}
+  .nav a.act{color:#d9fff0;background:rgba(62,207,142,.1)}
+  .sp{flex:1}
+  .top .btn{font-size:13px}
+
+  /* secciones */
+  main{position:relative;z-index:2}
+  section.sc{position:relative;min-height:100vh;min-height:100svh;display:flex;align-items:center;padding:110px 24px 80px}
+  .wrap{width:100%;max-width:1160px;margin:0 auto}
+  .eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);font-weight:600;margin:0 0 16px}
+  .eyebrow i{width:18px;height:1px;background:linear-gradient(90deg,var(--sb),transparent)}
+  h1,h2,h3{margin:0;letter-spacing:-.025em;font-weight:650;text-wrap:balance}
+  h1{font-size:clamp(36px,5.6vw,68px);line-height:1.04}
+  h2{font-size:clamp(28px,3.6vw,44px);line-height:1.1}
+  h3{font-size:16px;line-height:1.3;letter-spacing:-.01em;font-weight:600}
+  h1 em,h2 em{font-style:normal;color:var(--neo);text-shadow:0 0 28px rgba(0,255,156,.45)}
+  .lead{font-size:clamp(16px,1.5vw,19px);color:#c3cac8;max-width:600px;margin:20px 0 0;text-wrap:pretty}
+  .mut{color:var(--mut)}.num{font-variant-numeric:tabular-nums}
+  .shadow h1,.shadow h2,.shadow .lead,.shadow p{text-shadow:0 1px 18px rgba(0,0,0,.9),0 0 2px rgba(0,0,0,.6)}
+
+  /* hero */
+  #inicio .wrap{display:flex;flex-direction:column;align-items:flex-start}
+  .hero{max-width:640px}
+  .ctas{display:flex;flex-wrap:wrap;gap:10px;margin-top:30px}
+  .livechip{display:inline-flex;align-items:center;gap:10px;margin-top:28px;padding:7px 14px 7px 11px;border-radius:99px;font-size:13px;color:#c3cac8;max-width:100%}
+  .livechip b{color:var(--tx);font-weight:600}
+  .pulse{width:8px;height:8px;border-radius:50%;background:var(--neo);box-shadow:0 0 0 0 rgba(0,255,156,.6);animation:pulse 1.8s infinite;flex:none}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(0,255,156,.55)}70%{box-shadow:0 0 0 8px rgba(0,255,156,0)}100%{box-shadow:0 0 0 0 rgba(0,255,156,0)}}
+  .scrollhint{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);text-decoration:none}
+  .scrollhint i{width:1px;height:34px;background:linear-gradient(180deg,var(--neo),transparent);animation:drip 2.2s ease-in-out infinite}
+  @keyframes drip{0%{transform:scaleY(0);transform-origin:top}45%{transform:scaleY(1);transform-origin:top}55%{transform:scaleY(1);transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
+
+  /* el problema */
+  .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px;align-items:center}
+  .funnel{padding:22px 22px 16px}
+  .funnel h3{font-size:13px;color:var(--mut);font-weight:600;letter-spacing:.02em;margin-bottom:14px;display:flex;justify-content:space-between;gap:10px}
+  .funnel h3 small{font-weight:500;font-size:11px;color:#6f7876;white-space:nowrap}
+  .fr{margin:0 0 14px}
+  .fr .lbl{display:flex;align-items:baseline;gap:8px;font-size:13.5px;margin-bottom:6px;color:#d6dbda}
+  .fr .lbl b{font-size:15px;color:var(--tx);font-weight:650}
+  .fr .track{height:10px;border-radius:5px;background:rgba(255,255,255,.04);overflow:hidden}
+  .fr .track i{display:block;height:100%;border-radius:5px;background:var(--c);box-shadow:0 0 14px var(--c);opacity:.85;width:var(--w);transition:width 1.2s cubic-bezier(.2,.8,.2,1)}
+  .funnel:not(.seen) .track i{width:0}
+  .fr .dot{width:8px;height:8px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c);flex:none;align-self:center}
+  .note{font-size:12px;color:#6f7876;margin:10px 0 0}
+
+  /* cómo funciona */
+  .head{max-width:680px;margin-bottom:36px}
+  .head p{color:#c3cac8;margin:14px 0 0}
+  .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;counter-reset:st}
+  .stepc{padding:22px;position:relative;overflow:hidden}
+  .stepc .n{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;color:#c9ffe9;background:rgba(62,207,142,.15);border:1px solid rgba(62,207,142,.5);box-shadow:0 0 14px rgba(0,255,156,.2);margin-bottom:16px}
+  .stepc p{color:#b9c0be;margin:8px 0 0;font-size:14px}
+  .stepc .ex{margin-top:14px;font-size:12.5px;color:#bff6ff;border-left:2px solid rgba(34,211,238,.5);padding:2px 0 2px 10px}
+  .stepc::after{content:"";position:absolute;right:-40px;top:-40px;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,rgba(0,255,156,.10),transparent 70%);pointer-events:none}
+
+  /* qué ves */
+  .feat{display:grid;grid-template-columns:minmax(0,520px) 1fr;gap:40px;align-items:center}
+  .flist{display:flex;flex-direction:column;gap:10px;margin-top:28px}
+  .fi{display:flex;gap:14px;padding:14px 16px;align-items:flex-start}
+  .fi .ic{width:34px;height:34px;flex:none;border-radius:10px;display:grid;place-items:center;border:1px solid rgba(34,211,238,.35);background:rgba(34,211,238,.06)}
+  .fi .ic svg{width:18px;height:18px;stroke:var(--cy);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 4px rgba(34,211,238,.6))}
+  .fi p{margin:3px 0 0;color:#b9c0be;font-size:13.5px}
+  .axislegend{justify-self:end;align-self:end;font-size:12px;color:var(--mut);padding:10px 14px;display:flex;gap:14px;flex-wrap:wrap}
+  .axislegend span{display:inline-flex;align-items:center;gap:6px}
+  .axislegend .dot{width:8px;height:8px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c)}
+
+  /* datos */
+  .src{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .srcc{padding:20px 22px}
+  .srcc .tag{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:2px 9px;border-radius:99px;border:1px solid rgba(34,211,238,.4);color:#bff6ff;margin-bottom:10px}
+  .srcc p{color:#b9c0be;margin:8px 0 0;font-size:14px}
+  .srcc a{color:#bff6ff;text-decoration:none;border-bottom:1px dotted rgba(34,211,238,.6)}.srcc a:hover{border-bottom-color:var(--neo)}
+  .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:16px}
+  .stat{padding:18px 20px}
+  .stat .v{font-size:clamp(28px,3vw,38px);font-weight:650;letter-spacing:-.03em;line-height:1.1;color:var(--tx);font-variant-numeric:tabular-nums}
+  .stat .k{display:flex;align-items:center;gap:8px;font-size:13px;color:#c3cac8;margin-top:6px}
+  .stat .k .dot{width:8px;height:8px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c);flex:none}
+  .stat .s{font-size:12px;color:#6f7876;margin-top:2px}
+  .stat.loading .v{color:transparent;background:linear-gradient(90deg,rgba(255,255,255,.05),rgba(255,255,255,.12),rgba(255,255,255,.05));background-size:200% 100%;border-radius:8px;animation:shim 1.4s linear infinite;width:6ch}
+  @keyframes shim{to{background-position:-200% 0}}
+  .synced{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:12.5px;color:var(--mut)}
+  .noscan{display:inline-flex;align-items:center;gap:8px;margin-top:18px;font-size:13px;color:#c9ffe9;padding:6px 12px;border-radius:99px;border:1px solid rgba(0,255,156,.35);background:rgba(0,255,156,.06)}
+
+  /* entrar */
+  #entrar{min-height:100vh;min-height:100svh}
+  .login{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:56px;align-items:center}
+  .why{list-style:none;padding:0;margin:24px 0 0;display:flex;flex-direction:column;gap:10px}
+  .why li{display:flex;gap:10px;align-items:flex-start;color:#c3cac8;font-size:14.5px}
+  .why li::before{content:"";width:6px;height:6px;margin-top:9px;flex:none;border-radius:50%;background:var(--neo);box-shadow:0 0 8px var(--neo)}
+  .authwrap{width:400px;max-width:100%;padding:20px}
+  #authCard{width:100%;max-width:360px;min-height:300px;margin:0 auto}
+  #authCard:empty{display:flex;flex-direction:column;gap:12px;justify-content:center}
+  #authCard:empty::before,#authCard:empty::after{content:"";display:block;height:40px;border-radius:9px;border:1px solid var(--line);
+    background:linear-gradient(90deg,rgba(255,255,255,.03),rgba(255,255,255,.08),rgba(255,255,255,.03));background-size:200% 100%;animation:shim 1.6s linear infinite}
+  .authalt{font-size:13px;color:var(--mut);text-align:center;margin:14px 0 0}
+  .authalt a{color:#bff6ff;text-decoration:none;border-bottom:1px dotted rgba(34,211,238,.6)}
+
+  /* footer */
+  footer{position:relative;z-index:2;padding:0 24px 24px}
+  .foot{max-width:1160px;margin:0 auto;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 18px;font-size:13px;color:var(--mut)}
+  .foot img{width:22px;height:22px}
+  .foot a{color:var(--tx);text-decoration:none;display:inline-flex;align-items:center;gap:6px;border-radius:8px;padding:4px 8px;transition:background .15s}
+  .foot a:hover{background:rgba(62,207,142,.1)}
+  .foot svg{width:16px;height:16px;fill:currentColor}
+
+  /* aparición suave al hacer scroll */
+  .rv{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.8,.2,1)}
+  .rv.in{opacity:1;transform:none}
+  .rv.d1{transition-delay:.08s}.rv.d2{transition-delay:.16s}.rv.d3{transition-delay:.24s}.rv.d4{transition-delay:.32s}
+
+  /* responsivo */
+  @media (max-width:1040px){
+    .nav{display:none}
+    .split,.login{gap:36px}
+    .feat{grid-template-columns:minmax(0,1fr)}
+    .axislegend{justify-self:start}
+    .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @media (max-width:860px){
+    #veil{background:radial-gradient(130% 90% at 50% 50%,transparent 45%,rgba(0,0,0,.6) 100%),rgba(0,0,0,.32)}
+    .split,.login{grid-template-columns:minmax(0,1fr)}
+    .steps{grid-template-columns:minmax(0,1fr)}
+    .authwrap{justify-self:center}
+    section.sc{padding:96px 18px 64px}
+  }
+  @media (max-width:600px){
+    .src{grid-template-columns:minmax(0,1fr)}
+    .top{gap:8px;padding:0 8px 0 10px}
+    .top .btn.ghost{display:none}
+    .brand b{font-size:14px}
+    .ctas .btn{flex:1 1 auto}
+    .stat{padding:16px}
+    .scrollhint{display:none}
+  }
+  @media (max-width:400px){
+    .brand b .w2{display:none}
+    .stats{gap:10px}
+    .lang span{width:30px}.lang::before{width:30px}.lang[data-lang="en"]::before{transform:translateX(30px)}
+  }
+  @media (prefers-reduced-motion:reduce){
+    html{scroll-behavior:auto}
+    .rv{opacity:1;transform:none;transition:none}
+    .pulse,.scrollhint i,.stat.loading .v,#authCard:empty::before,#authCard:empty::after{animation:none}
+    .fr .track i{transition:none}
+  }
+</style>
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<div id="veil" aria-hidden="true"></div>
+
+<header class="top glass">
+  <a class="brand" href="#inicio" aria-label="Radar de parches">
+    <img src="logo.svg" alt="">
+    <b data-en="Patch <em>Radar</em>">Radar <span class="w2">de </span><em>parches</em></b>
+  </a>
+  <nav class="nav" aria-label="Secciones">
+    <a href="#problema" data-en="The problem">El problema</a>
+    <a href="#como" data-en="How it works">Cómo funciona</a>
+    <a href="#que-ves" data-en="What you see">Qué ves</a>
+    <a href="#datos" data-en="Data">Datos</a>
+  </nav>
+  <div class="sp"></div>
+  <div class="lang" id="lang" role="switch" tabindex="0" aria-label="Idioma / Language"><span data-l="es">ES</span><span data-l="en">EN</span></div>
+  <a class="btn ghost" href="#entrar" data-en="Sign in">Entrar</a>
+  <a class="btn pri" href="app.html" data-en="See the demo">Ver demo</a>
+</header>
+
+<main>
+  <!-- 0 · hero: constelación dispersa -->
+  <section class="sc shadow" id="inicio" data-scene="0">
+    <div class="wrap">
+      <div class="hero">
+        <p class="eyebrow rv"><i></i><span data-en="For IT teams · CISA KEV + FIRST EPSS">Para equipos de TI · CISA KEV + FIRST EPSS</span></p>
+        <h1 class="rv d1" data-en="Know what to patch first, <em>and what comes next.</em>">Qué parchar primero <em>y qué viene después.</em></h1>
+        <p class="lead rv d2" data-en="Patch Radar crosses the infrastructure your team maintains with the vulnerabilities attackers are exploiting right now, ranks them from 0 to 100 and helps you schedule maintenance windows with the whole team.">Radar de parches cruza la infraestructura que mantiene tu equipo con las vulnerabilidades que los atacantes ya están explotando, las ordena de 0 a 100 y te ayuda a programar las ventanas de mantenimiento con todo el equipo.</p>
+        <div class="ctas rv d3">
+          <a class="btn go lg" href="#entrar"><span data-en="Sign in">Entrar</span></a>
+          <a class="btn pri lg" href="app.html"><span data-en="See the demo">Ver demo</span> <span class="ar" aria-hidden="true">→</span></a>
+        </div>
+        <div class="livechip glass rv d4" id="heroLive"><i class="pulse"></i><span id="heroLiveTxt" data-en="Live public data: CISA KEV + FIRST EPSS">Datos públicos en vivo: CISA KEV + FIRST EPSS</span></div>
+      </div>
+    </div>
+    <a class="scrollhint" href="#problema" aria-hidden="true" tabindex="-1"><span data-en="Scroll">Desliza</span><i></i></a>
+  </section>
+
+  <!-- 1 · el problema: red densa y ruidosa -->
+  <section class="sc shadow" id="problema" data-scene="1">
+    <div class="wrap split">
+      <div>
+        <p class="eyebrow rv"><i></i><span data-en="The problem">El problema</span></p>
+        <h2 class="rv d1" data-en="You can't patch everything. <em>You don't have to.</em>">No puedes parchar todo. <em>Tampoco hace falta.</em></h2>
+        <p class="lead rv d2" data-en="Tens of thousands of new CVEs are published every year. Only about <b class='kevN'>~1,800</b> have exploitation confirmed by CISA: less than 1% of all of them. Those are the ones attackers actually use.">Cada año se publican decenas de miles de CVE nuevas. Solo unas <b class="kevN">~1,800</b> tienen explotación confirmada por CISA: menos del 1% del total. Esas son las que los atacantes de verdad usan.</p>
+        <p class="lead rv d3" data-en="The question is not &ldquo;how many vulnerabilities do I have?&rdquo;, but &ldquo;which ones that are being exploited touch my infrastructure, and which do I patch this week?&rdquo;">La pregunta no es «¿cuántas vulnerabilidades tengo?», sino «¿cuáles de las que se están explotando tocan mi infraestructura y cuáles parcho esta semana?».</p>
+      </div>
+      <div class="funnel glass rv d2" id="funnel">
+        <h3><span data-en="From noise to a short list">Del ruido a una lista corta</span><small data-en="not to scale">no a escala</small></h3>
+        <div class="fr" style="--c:var(--low);--w:100%"><div class="lbl"><i class="dot"></i><span data-en="<b>Tens of thousands</b> of CVEs published each year"><b>Decenas de miles</b> de CVE publicadas al año</span></div><div class="track"><i></i></div></div>
+        <div class="fr" style="--c:var(--amb);--w:46%"><div class="lbl"><i class="dot"></i><span><b class="kevN">~1,800</b> <span data-en="with confirmed exploitation (CISA KEV)">con explotación confirmada (CISA KEV)</span></span></div><div class="track"><i></i></div></div>
+        <div class="fr" style="--c:var(--red);--w:28%"><div class="lbl"><i class="dot"></i><span><b class="epssN">—</b> <span data-en="of them with EPSS ≥ 50% for the next 30 days">de ellas con EPSS ≥ 50% en los próximos 30 días</span></span></div><div class="track"><i></i></div></div>
+        <div class="fr" style="--c:var(--neo);--w:9%"><div class="lbl"><i class="dot"></i><span data-en="<b>Yours:</b> only what touches your infrastructure, in order"><b>Las tuyas:</b> solo lo que toca tu infraestructura, en orden</span></div><div class="track"><i></i></div></div>
+        <p class="note" data-en="Live figures from the radar's catalog. EPSS: probability of exploitation in the next 30 days (FIRST).">Cifras en vivo del catálogo del radar. EPSS: probabilidad de explotación en los próximos 30 días (FIRST).</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 · cómo funciona: grupos alrededor de activos -->
+  <section class="sc shadow" id="como" data-scene="2">
+    <div class="wrap">
+      <div class="head">
+        <p class="eyebrow rv"><i></i><span data-en="How it works">Cómo funciona</span></p>
+        <h2 class="rv d1" data-en="Three steps, <em>no security jargon.</em>">Tres pasos, <em>sin jerga de seguridad.</em></h2>
+      </div>
+      <div class="steps">
+        <article class="stepc glass rv d1">
+          <div class="n">1</div>
+          <h3 data-en="Describe your infrastructure in your own words">Describe tu infraestructura con tus palabras</h3>
+          <p data-en="Not sure exactly what you have? The assistant guides you area by area with simple questions and turns your answers into an inventory.">¿No sabes exactamente qué tienes? El asistente te guía por áreas con preguntas sencillas y convierte tus respuestas en un inventario.</p>
+          <div class="ex" data-en="&ldquo;We have a FortiGate at the edge, Windows servers and Exchange&rdquo;">«Tenemos un FortiGate en la entrada, servidores Windows y Exchange»</div>
+        </article>
+        <article class="stepc glass rv d2">
+          <div class="n">2</div>
+          <h3 data-en="The radar crosses it with CISA KEV + FIRST EPSS">El radar lo cruza con CISA KEV + FIRST EPSS</h3>
+          <p data-en="Each asset is matched against what is confirmed exploited and how likely it is to be exploited in the next 30 days. Each match gets a priority from 0 to 100 and an explanation of why.">Cada activo se compara con lo que está confirmado como explotado y con la probabilidad de que se explote en los próximos 30 días. Cada cruce recibe una prioridad de 0 a 100 y la explicación del porqué.</p>
+        </article>
+        <article class="stepc glass rv d3">
+          <div class="n">3</div>
+          <h3 data-en="Prioritize, schedule, and the team sees it live">Prioriza, programa y el equipo lo ve en vivo</h3>
+          <p data-en="Move patches on the board, schedule maintenance windows on the calendar and mark what is done. Everyone on the team sees each change instantly.">Mueve los parches en el tablero, programa ventanas de mantenimiento en el calendario y marca lo que ya quedó. Todo el equipo ve cada cambio al instante.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 · qué ves: red sobre ejes -->
+  <section class="sc shadow" id="que-ves" data-scene="3">
+    <div class="wrap feat">
+      <div>
+        <p class="eyebrow rv"><i></i><span data-en="What you see">Qué ves</span></p>
+        <h2 class="rv d1" data-en="Your risk, <em>in a network you can explore.</em>">Tu riesgo, <em>en una red que puedes recorrer.</em></h2>
+        <div class="flist">
+          <div class="fi glass rv d1"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.2"/><circle cx="5" cy="17" r="2.2"/><circle cx="19" cy="17" r="2.2"/><path d="M11 7l-5 8M13 7l5 8M7.2 17h9.6"/></svg></div>
+            <div><h3 data-en="3D network">Red 3D</h3><p data-en="Your assets are glass polyhedra; each sphere is an exploited vulnerability and its size is the EPSS probability. Switch to axes view to compare by probability, recency or priority.">Tus activos son poliedros de vidrio; cada esfera es una vulnerabilidad explotada y su tamaño es la probabilidad EPSS. Cambia a la vista por ejes para comparar por probabilidad, recencia o prioridad.</p></div></div>
+          <div class="fi glass rv d2"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h11M4 18h6"/></svg></div>
+            <div><h3 data-en="Priorities from 0 to 100">Prioridades de 0 a 100</h3><p data-en="Probability of exploitation, internet exposure, asset criticality, ransomware use and recency, with CISA's recommended action.">Probabilidad de explotación, exposición a internet, criticidad del activo, uso en ransomware y recencia, con la acción que recomienda CISA.</p></div></div>
+          <div class="fi glass rv d3"><div class="ic"><svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 3 8-8"/><path d="M15 7h5v5"/></svg></div>
+            <div><h3 data-en="Next-month forecast">Pronóstico del próximo mes</h3><p data-en="Probability of a new exploited vulnerability per vendor (Poisson) and an LSTM neural network that forecasts the patch workload, trained in your browser.">Probabilidad de una nueva vulnerabilidad explotada por proveedor (Poisson) y una red neuronal LSTM que pronostica la carga de parches, entrenada en tu navegador.</p></div></div>
+          <div class="fi glass rv d4"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></div>
+            <div><h3 data-en="Board and calendar">Tablero y calendario</h3><p data-en="Kanban of patches and maintenance windows, shared in real time with Supabase Realtime.">Kanban de parches y ventanas de mantenimiento, compartidos en tiempo real con Supabase Realtime.</p></div></div>
+          <div class="fi glass rv d4"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4M12 16.6v.2"/></svg></div>
+            <div><h3 data-en="Help for newcomers">Ayuda para quien empieza</h3><p data-en="A guided tour, the network legend and a glossary that explains each term and what it means for operations.">Recorrido guiado, leyenda de la red y un glosario que explica cada término y lo que significa en la operación.</p></div></div>
+        </div>
+      </div>
+      <div class="axislegend glass rv d3" aria-hidden="true">
+        <span><i class="dot" style="--c:var(--red)"></i><span data-en="high">alta</span></span>
+        <span><i class="dot" style="--c:var(--amb)"></i><span data-en="medium">media</span></span>
+        <span><i class="dot" style="--c:var(--low)"></i><span data-en="low">baja</span></span>
+        <span><i class="dot" style="--c:var(--cy)"></i><span data-en="scheduled">programada</span></span>
+        <span><i class="dot" style="--c:var(--neo)"></i><span data-en="patched">parchada</span></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 · datos: esfera tranquila del catálogo -->
+  <section class="sc shadow" id="datos" data-scene="4">
+    <div class="wrap">
+      <div class="head">
+        <p class="eyebrow rv"><i></i><span data-en="Data sources">Fuentes de datos</span></p>
+        <h2 class="rv d1" data-en="Public data only. <em>No scanning.</em>">Solo datos públicos. <em>Sin escaneos.</em></h2>
+        <p class="rv d2" data-en="The radar never touches your network or your systems. It only crosses what you tell it you maintain with two public catalogs, updated every day.">El radar no toca tu red ni tus sistemas. Solo cruza lo que le dices que mantienes con dos catálogos públicos que se actualizan a diario.</p>
+      </div>
+      <div class="src">
+        <div class="srcc glass rv d1">
+          <span class="tag">CISA KEV</span>
+          <h3 data-en="Known Exploited Vulnerabilities">Vulnerabilidades explotadas conocidas</h3>
+          <p data-en="The catalog of the U.S. cybersecurity agency with vulnerabilities attackers are exploiting in the real world, with the action it recommends and a deadline.">El catálogo de la agencia de ciberseguridad de EE. UU. con las vulnerabilidades que atacantes están explotando en el mundo real, con la acción que recomienda y una fecha límite.</p>
+          <p><a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener">cisa.gov/known-exploited-vulnerabilities-catalog</a></p>
+        </div>
+        <div class="srcc glass rv d2">
+          <span class="tag">FIRST EPSS</span>
+          <h3 data-en="Exploit Prediction Scoring System">Exploit Prediction Scoring System</h3>
+          <p data-en="A daily model from FIRST that estimates the probability that each CVE will be exploited in the next 30 days, from 0% to 100%.">Un modelo diario de FIRST que estima la probabilidad de que cada CVE se explote en los próximos 30 días, de 0% a 100%.</p>
+          <p><a href="https://www.first.org/epss/" target="_blank" rel="noopener">first.org/epss</a></p>
+        </div>
+      </div>
+      <div class="stats" id="stats">
+        <div class="stat glass loading rv d1" style="--c:var(--amb)"><div class="v num" id="stTotal">0</div><div class="k"><i class="dot"></i><span data-en="Confirmed exploited">Explotadas confirmadas</span></div><div class="s" data-en="in the CISA KEV catalog">en el catálogo CISA KEV</div></div>
+        <div class="stat glass loading rv d2" style="--c:var(--cy)"><div class="v num" id="stNew">0</div><div class="k"><i class="dot"></i><span data-en="New in 30 days">Nuevas en 30 días</span></div><div class="s" data-en="added to KEV recently">agregadas a KEV hace poco</div></div>
+        <div class="stat glass loading rv d3" style="--c:var(--red)"><div class="v num" id="stRansom">0</div><div class="k"><i class="dot"></i><span data-en="Used in ransomware">Usadas en ransomware</span></div><div class="s" data-en="known ransomware campaigns">campañas de ransomware conocidas</div></div>
+        <div class="stat glass loading rv d4" style="--c:var(--pur)"><div class="v num" id="stEpss">0</div><div class="k"><i class="dot"></i><span data-en="EPSS ≥ 50%">EPSS ≥ 50%</span></div><div class="s" data-en="likely to be exploited in 30 days">probable explotación en 30 días</div></div>
+      </div>
+      <div class="synced" id="synced" hidden><i class="pulse"></i><span id="syncedTxt"></span></div>
+      <div class="noscan rv"><span aria-hidden="true">◆</span><span data-en="Read-only. The radar does not scan, probe or connect to anything of yours.">Solo lectura. El radar no escanea, no sondea ni se conecta a nada tuyo.</span></div>
+    </div>
+  </section>
+
+  <!-- 5 · entrar: calma -->
+  <section class="sc shadow" id="entrar" data-scene="5">
+    <div class="wrap login">
+      <div>
+        <p class="eyebrow rv"><i></i><span data-en="Sign in">Entrar</span></p>
+        <h2 class="rv d1" data-en="Let the radar <em>remember your team.</em>">Que el radar <em>recuerde a tu equipo.</em></h2>
+        <p class="lead rv d2" data-en="Signing in lets the radar remember your team's infrastructure, so you don't describe it again each time and everyone works on the same list.">Al entrar, el radar recuerda la infraestructura de tu equipo: no la vuelves a describir cada vez y todos trabajan sobre la misma lista.</p>
+        <ul class="why rv d3">
+          <li data-en="Your inventory and priorities, saved for the team.">Tu inventario y tus prioridades, guardados para el equipo.</li>
+          <li data-en="Board, calendar and decisions shared live.">Tablero, calendario y decisiones compartidos en vivo.</li>
+          <li data-en="Only what you choose to describe; nothing is scanned.">Solo lo que tú decides describir; nada se escanea.</li>
+        </ul>
+      </div>
+      <div class="authwrap glass rv d2">
+        <div id="authCard"></div>
+        <p class="authalt" data-en="Just looking? <a href='app.html'>Open the demo</a> without an account.">¿Solo quieres ver? <a href="app.html">Abre la demo</a> sin cuenta.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="foot glass">
+    <img src="logo.svg" alt="">
+    <span data-en="Patch Radar · Supabase Builder Day CDMX 2026">Radar de parches · Supabase Builder Day CDMX 2026</span>
+    <div class="sp"></div>
+    <span class="mut" data-en="Data: CISA KEV and FIRST EPSS">Datos: CISA KEV y FIRST EPSS</span>
+    <a href="https://github.com/yoe1197/radar-parches" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span data-en="Public repository">Repositorio público</span></a>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="i18n.js" defer></script>
+<script src="auth.js" defer></script>
+<script src="landing.js" defer></script>
+</body>
+</html>
