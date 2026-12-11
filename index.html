@@ -4,44 +4,71 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Radar de parches · KEV + EPSS en 3D</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
 <style>
-  :root{--bg:#000;--glass:rgba(14,16,16,.62);--line:rgba(255,255,255,.09);--tx:#ededed;--mut:#8f9795;--red:#ff4d6d;--amb:#f5a524;--blu:#22d3ee;--grn:#3ecf8e;--neo:#00ff9c;--cy:#22d3ee;--pur:#a78bfa}
-  *{box-sizing:border-box}html,body{margin:0;height:100%;background:radial-gradient(1200px 700px at 70% 20%,rgba(62,207,142,.08),transparent 60%),radial-gradient(900px 600px at 10% 90%,rgba(34,211,238,.06),transparent 60%),#000;color:var(--tx);font:13px/1.45 Inter,system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden}
+  :root{--bg:#000;--glass:rgba(12,16,15,.58);--line:rgba(255,255,255,.09);--tx:#ededed;--mut:#8f9795;
+    --sb:#3ecf8e;--neo:#00ff9c;--cy:#22d3ee;--red:#ff2d6f;--amb:#ffb547;--low:#7c8a89;--pur:#b388ff}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;color:var(--tx);font:13px/1.45 Inter,system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden;
+    background:radial-gradient(1200px 700px at 70% 15%,rgba(62,207,142,.09),transparent 60%),radial-gradient(900px 600px at 15% 95%,rgba(34,211,238,.07),transparent 60%),#000}
   #graph{position:fixed;inset:0}
-  .glass{background:var(--glass);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);border:1px solid var(--line);border-radius:14px;box-shadow:0 0 0 1px rgba(62,207,142,.04),0 10px 40px rgba(0,0,0,.5)}
-  header{position:fixed;top:12px;left:12px;right:12px;height:52px;display:flex;align-items:center;gap:12px;padding:0 14px;z-index:5}
-  header h1 em{font-style:normal;color:var(--grn)}header h1{font-size:15px;margin:0;font-weight:600;letter-spacing:-.01em;white-space:nowrap}
+  .glass{background:var(--glass);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);border:1px solid var(--line);border-radius:14px;
+    box-shadow:0 0 0 1px rgba(62,207,142,.05),0 12px 40px rgba(0,0,0,.55)}
+  header{position:fixed;top:12px;left:12px;right:12px;height:54px;display:flex;align-items:center;gap:12px;padding:0 14px;z-index:6}
+  header h1{font-size:15px;margin:0;font-weight:600;letter-spacing:-.01em;white-space:nowrap}header h1 em{font-style:normal;color:var(--sb);text-shadow:0 0 14px rgba(62,207,142,.6)}
   header .sub{color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #logo{width:30px;height:30px;flex:none;filter:drop-shadow(0 0 8px rgba(0,255,156,.45))}
   .sp{flex:1}
   button,select,input{font:inherit;color:var(--tx);background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:9px;padding:6px 10px}
-  button{cursor:pointer;backdrop-filter:blur(10px);transition:all .15s}button:hover{background:rgba(62,207,142,.12);border-color:rgba(62,207,142,.4)}button.pri{background:rgba(62,207,142,.16);color:#d9fff0;border-color:rgba(62,207,142,.55);box-shadow:0 0 18px rgba(62,207,142,.25)}button.pri:hover{background:rgba(62,207,142,.28)}input:focus,select:focus{outline:none;border-color:rgba(34,211,238,.6);box-shadow:0 0 0 3px rgba(34,211,238,.12)}
-  select{padding:5px 6px}input{width:100%}
-  #left{position:fixed;top:76px;left:12px;bottom:56px;width:350px;overflow:auto;padding:14px;z-index:4}
-  #right{position:fixed;top:76px;right:12px;width:360px;max-height:calc(100% - 132px);overflow:auto;padding:16px;z-index:4}
+  button{cursor:pointer;transition:all .15s}button:hover{background:rgba(62,207,142,.12);border-color:rgba(62,207,142,.45)}
+  button.pri{background:rgba(62,207,142,.16);color:#d9fff0;border-color:rgba(62,207,142,.55);box-shadow:0 0 18px rgba(62,207,142,.25)}button.pri:hover{background:rgba(62,207,142,.28)}
+  input:focus,select:focus{outline:none;border-color:rgba(34,211,238,.6);box-shadow:0 0 0 3px rgba(34,211,238,.12)}input{width:100%}
+  #filters{position:fixed;top:76px;left:374px;right:384px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;z-index:5;pointer-events:none}
+  #filters>*{pointer-events:auto}
+  .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;border:1px solid var(--line);background:rgba(12,16,15,.6);backdrop-filter:blur(12px);cursor:pointer;font-size:12px;user-select:none}
+  .chip:hover{border-color:rgba(34,211,238,.5)}.chip.off{opacity:.38}.chip .dot{box-shadow:0 0 8px currentColor}
+  .chip.on{border-color:rgba(62,207,142,.6);box-shadow:0 0 12px rgba(62,207,142,.25)}
+  #left{position:fixed;top:76px;left:12px;bottom:58px;width:350px;display:flex;flex-direction:column;z-index:4}
+  .tabs{display:flex;gap:4px;padding:8px 8px 0}.tab{flex:1;text-align:center;padding:7px;border-radius:9px;cursor:pointer;color:var(--mut);border:1px solid transparent}
+  .tab.act{color:var(--tx);background:rgba(62,207,142,.1);border-color:rgba(62,207,142,.35)}
+  .pane{display:none;flex:1;overflow:auto;padding:12px 14px}.pane.act{display:block}
+  #paneChat.act{display:flex;flex-direction:column;padding:0}
+  #msgs{flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+  .msg{padding:9px 11px;border-radius:12px;max-width:94%;border:1px solid var(--line)}
+  .msg.bot{background:rgba(255,255,255,.04)}.msg.me{align-self:flex-end;background:rgba(62,207,142,.12);border-color:rgba(62,207,142,.35)}
+  .msg .steps{font-size:11px;color:var(--mut);margin-bottom:6px;border-left:2px solid rgba(34,211,238,.5);padding-left:8px}
+  .msg .steps div::before{content:"◆ ";color:var(--cy)}
+  .opts{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+  .opt{padding:4px 9px;border-radius:99px;border:1px solid rgba(34,211,238,.35);background:rgba(34,211,238,.06);cursor:pointer;font-size:12px}
+  .opt:hover{background:rgba(34,211,238,.16)}.opt.sel{background:rgba(0,255,156,.16);border-color:rgba(0,255,156,.7);box-shadow:0 0 10px rgba(0,255,156,.3)}
+  .opt small{color:var(--mut)}
+  .composer{display:flex;gap:6px;padding:10px;border-top:1px solid var(--line)}
+  #right{position:fixed;top:76px;right:12px;width:360px;max-height:calc(100% - 134px);overflow:auto;padding:16px;z-index:4}
   h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin:14px 0 8px;font-weight:600}h2:first-child{margin-top:0}
   .row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;cursor:pointer}.row:hover{background:rgba(255,255,255,.06)}
-  .dot{width:8px;height:8px;border-radius:50%;flex:none}.grow{flex:1;min-width:0}.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dot{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block}.grow{flex:1;min-width:0}.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .mut{color:var(--mut)}.num{font-variant-numeric:tabular-nums}
-  .bar{height:4px;background:rgba(255,255,255,.08);border-radius:2px;overflow:hidden;margin-top:3px}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--grn),var(--neo))}
-  .kv{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;margin:10px 0}.kv div:nth-child(odd){color:var(--mut)}
+  .bar{height:4px;background:rgba(255,255,255,.08);border-radius:2px;overflow:hidden;margin-top:3px}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--sb),var(--neo));box-shadow:0 0 8px var(--neo)}
+  .kv{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;margin:10px 0}.kv>div:nth-child(odd){color:var(--mut)}
   .pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:11px;border:1px solid var(--line)}
   .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
   #ticker{position:fixed;left:12px;right:12px;bottom:12px;height:36px;display:flex;align-items:center;gap:14px;padding:0 14px;overflow:hidden;z-index:4;white-space:nowrap}
-  #ticker span{cursor:pointer}#ticker b{font-weight:600}
-  .form{display:grid;grid-template-columns:1fr 1fr;gap:6px}.form .full{grid-column:1/-1}
+  #ticker span{cursor:pointer}
   canvas#spark{width:100%;height:90px;display:block}
-  .legend{display:flex;gap:10px;flex-wrap:wrap;color:var(--mut);font-size:11px;margin-top:6px}.legend span{display:flex;align-items:center;gap:4px}
-  .axes{display:flex;gap:4px;align-items:center;color:var(--mut);font-size:12px}
-  #toast{position:fixed;top:76px;left:50%;transform:translateX(-50%);padding:8px 14px;z-index:9;display:none}
   .why{font-size:12px;color:var(--mut);margin-top:6px}
-  @media (max-width:900px){#left{width:auto;right:12px;bottom:auto;max-height:40%}#right{top:auto;bottom:56px;left:12px;width:auto;max-height:40%}header .sub{display:none}}
+  .axes{display:flex;gap:4px;align-items:center;color:var(--mut);font-size:12px}
+  #toast{position:fixed;bottom:58px;left:50%;transform:translateX(-50%);padding:8px 14px;z-index:9;display:none}
+  .range{display:inline-flex;align-items:center;gap:6px}.range input{width:90px;padding:0;accent-color:var(--sb)}
+  @media (max-width:1100px){#filters{left:12px;right:12px;top:auto;bottom:56px}}
+  @media (max-width:900px){#left{width:auto;right:12px;bottom:auto;height:45%}#right{top:auto;bottom:56px;left:12px;width:auto;max-height:35%}header .sub{display:none}}
 </style>
 </head>
 <body>
 <div id="graph"></div>
 
 <header class="glass">
-  <span id="logo" style="width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,var(--grn),var(--cy));box-shadow:0 0 16px rgba(62,207,142,.45);flex:none"></span><h1>Radar de <em>parches</em></h1>
+  <img id="logo" src="logo.svg" alt="">
+  <h1>Radar de <em>parches</em></h1>
   <div class="sub" id="status">Cargando KEV + EPSS…</div>
   <div class="sp"></div>
   <div class="axes">
@@ -51,52 +78,48 @@
   <button id="sync" class="pri">Sincronizar CISA + FIRST</button>
 </header>
 
+<div id="filters"></div>
+
 <aside id="left" class="glass">
-  <h2>Buscar</h2>
-  <input id="q" placeholder="CVE, producto, activo o patrón (p. ej. FortiOS, ransomware, CWE-78)">
-
-  <h2>Qué parchar primero</h2>
-  <div id="queue"></div>
-
-  <h2>Próximo paso · siguientes 30 días</h2>
-  <div class="why">Probabilidad de que CISA confirme una nueva vulnerabilidad explotada de cada proveedor de tu stack (Poisson sobre su historial KEV, con más peso a los meses recientes).</div>
-  <div id="forecast"></div>
-
-  <h2>Red neuronal LSTM · carga de parches</h2>
-  <canvas id="spark" width="640" height="180"></canvas>
-  <div id="lstm" class="why">Entrenando en tu navegador…</div>
-
-  <h2>Agregar activo del equipo</h2>
-  <div class="form">
-    <input id="fAsset" placeholder="Activo (p. ej. vpn-norte)" class="full">
-    <input id="fProd" placeholder="Proveedor · producto" list="prods" class="full">
-    <select id="fExp"><option value="internet">Expuesto a internet</option><option value="interna">Red interna</option></select>
-    <select id="fCrit"><option value="3">Crítico</option><option value="2" selected>Importante</option><option value="1">Bajo</option></select>
-    <button id="fAdd" class="full">Agregar al inventario</button>
-  </div>
-  <datalist id="prods"></datalist>
-  <div class="legend">
-    <span><i class="dot" style="background:var(--red)"></i>Prioridad alta</span>
-    <span><i class="dot" style="background:var(--amb)"></i>Media</span>
-    <span><i class="dot" style="background:#6b7280"></i>Baja</span>
-    <span><i class="dot" style="background:var(--blu)"></i>Programado</span>
-    <span><i class="dot" style="background:var(--grn)"></i>Parchado</span>
-    <span><i class="dot" style="background:var(--pur)"></i>Explotada hoy fuera de tu stack</span>
-    <span><i class="dot" style="background:#fff"></i>Activo</span>
-  </div>
+  <div class="tabs"><div class="tab act" data-tab="paneChat">Asistente</div><div class="tab" data-tab="paneQueue">Prioridades</div><div class="tab" data-tab="paneFc">Pronóstico</div></div>
+  <section id="paneChat" class="pane act">
+    <div id="msgs"></div>
+    <div class="composer"><input id="ask" placeholder="Pregunta o describe lo que usan, como puedas…"><button id="send" class="pri">Enviar</button></div>
+  </section>
+  <section id="paneQueue" class="pane">
+    <h2>Buscar</h2>
+    <input id="q" placeholder="CVE, producto, activo o patrón (FortiOS, CWE-78…)">
+    <h2>Qué parchar primero</h2>
+    <div id="queue"></div>
+  </section>
+  <section id="paneFc" class="pane">
+    <h2>Próximo paso · siguientes 30 días</h2>
+    <div class="why">Probabilidad de que CISA confirme una nueva vulnerabilidad explotada de cada proveedor de tu stack (Poisson sobre su historial KEV, con más peso a los meses recientes).</div>
+    <div id="forecast"></div>
+    <h2>Red neuronal LSTM · carga de parches</h2>
+    <canvas id="spark" width="640" height="180"></canvas>
+    <div id="lstm" class="why">Entrenando en tu navegador…</div>
+  </section>
 </aside>
 
 <aside id="right" class="glass">
   <h2>Detalle</h2>
-  <div id="detail" class="mut">Haz clic en un nodo de la red. Los activos de tu equipo están en blanco; cada esfera es una vulnerabilidad que CISA confirma como explotada y su tamaño es la probabilidad EPSS de explotación en 30 días. Los nodos pequeños agrupan por patrón de ataque (CWE).</div>
+  <div id="detail" class="mut">Haz clic en un nodo. Los activos de tu equipo son los poliedros con aristas cian; cada esfera de vidrio es una vulnerabilidad que CISA confirma como explotada y su tamaño es la probabilidad EPSS de explotación en 30 días. Usa los filtros de arriba para quitar lo que estorba.</div>
 </aside>
 
 <div id="ticker" class="glass"><span class="mut">Explotadas recientemente (CISA KEV):</span></div>
 <div id="toast" class="glass"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://unpkg.com/3d-force-graph@1"></script>
+<script type="importmap">{"imports":{"three":"https://esm.sh/three@0.180.0","three/":"https://esm.sh/three@0.180.0/"}}</script>
+<script type="module">
+  // Una sola instancia de three.js compartida entre 3d-force-graph y los nodos de vidrio.
+  import * as THREE from "three";
+  import ForceGraph3D from "https://esm.sh/3d-force-graph@1.80.3?external=three";
+  window.THREE = THREE; window.ForceGraph3D = ForceGraph3D;
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4/dist/tf.min.js" defer></script>
 <script src="app.js" defer></script>
+<script src="asistente.js" defer></script>
 </body>
 </html>

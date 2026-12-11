@@ -4,7 +4,7 @@ const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZ
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const TEAM = new URLSearchParams(location.search).get("equipo") || "demo";
 
-const C = { red: "#ff4d6d", amb: "#f5a524", low: "#6b7280", blu: "#22d3ee", grn: "#3ecf8e", pur: "#a78bfa", asset: "#ffffff", cwe: "#3a4442", neo: "#00ff9c" };
+const C = { red: "#ff2d6f", amb: "#ffb547", low: "#7c8a89", blu: "#22d3ee", grn: "#00ff9c", pur: "#b388ff", asset: "#e8fff6", cwe: "#5eead4", neo: "#00ff9c", acc: "#4b5563" };
 const CWE = {
   "CWE-78": "Inyección de comandos del SO", "CWE-77": "Inyección de comandos", "CWE-502": "Deserialización insegura", "CWE-416": "Uso después de liberar",
   "CWE-94": "Inyección de código", "CWE-287": "Autenticación rota", "CWE-20": "Validación de entrada", "CWE-22": "Path traversal",
@@ -22,13 +22,13 @@ const DIMS = {
   vence: { label: "Vencimiento", f: (v) => { const d = daysTo(v.due_date); return Math.max(0, Math.min(1, 1 - d / 365)); } },
 };
 
-let vulns = [], inventory = [], actions = [], lastSync = null;
+let vulns = [], inventory = [], actions = [], lastSync = null, FC = null, vendorFc = [];
 let byCve = new Map(), nodeById = new Map(), selected = null, axesMode = false;
 const today = new Date();
 const daysSince = (d) => (today - new Date(d)) / 864e5;
 const daysTo = (d) => (d ? (new Date(d) - today) / 864e5 : 999);
 const recency = (v) => Math.exp(-Math.max(0, daysSince(v.date_added)) / 365);
-const norm = (s) => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const norm = (s) => (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const $ = (id) => document.getElementById(id);
 const pct = (x) => (x == null ? "—" : (x * 100).toFixed(x < 0.1 ? 1 : 0) + "%");
@@ -46,9 +46,6 @@ async function loadVulns() {
     if (data.length < 1000) break;
   }
   vulns = all; byCve = new Map(vulns.map((v) => [v.cve_id, v]));
-  const seen = new Set(), opts = [];
-  for (const v of vulns) { const k = `${v.vendor} · ${v.product}`; if (!seen.has(k)) { seen.add(k); opts.push(k); } }
-  $("prods").innerHTML = opts.sort().map((o) => `<option value="${esc(o)}">`).join("");
 }
 async function loadInventory() { const { data } = await sb.from("inventory").select("*").eq("team", TEAM).order("created_at"); inventory = data || []; }
 async function loadActions() { const { data } = await sb.from("patch_actions").select("*").eq("team", TEAM).order("created_at"); actions = data || []; }
@@ -70,7 +67,9 @@ function score(v, inv) {
   const parts = { epss: 40 * p, exposicion: 20 * e, criticidad: 15 * c, ransomware: 15 * r, recencia: 10 * u };
   return { total: Object.values(parts).reduce((a, b) => a + b, 0), parts };
 }
-const colorFor = (s, st) => (st === "parchado" ? C.grn : st === "programado" ? C.blu : st === "aceptado" ? C.low : s >= 70 ? C.red : s >= 45 ? C.amb : C.low);
+const stateFor = (s, st) => st || (s >= 70 ? "alta" : s >= 45 ? "media" : "baja");
+const STATE_COLOR = { alta: C.red, media: C.amb, baja: C.low, programado: C.blu, parchado: C.grn, aceptado: C.acc, recent: C.pur, asset: C.asset, cwe: C.cwe };
+const colorFor = (s, st) => STATE_COLOR[stateFor(s, st)];
 
 // ---------- modelo de exposición ----------
 let exposure = []; // {inv, v, score, parts, status}
@@ -83,29 +82,89 @@ function computeExposure() {
   exposure.sort((a, b) => b.score - a.score);
 }
 
-// ---------- grafo 3D ----------
+// ---------- grafo 3D: nodos de vidrio con brillo neón ----------
+const glowTex = (() => {
+  const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d");
+  const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(0.22, "rgba(255,255,255,.5)"); r.addColorStop(0.55, "rgba(255,255,255,.1)"); r.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c);
+})();
+const GEO = { sphere: new THREE.SphereGeometry(1, 28, 18), ico: new THREE.IcosahedronGeometry(1, 0), edges: new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(1, 0)), oct: new THREE.OctahedronGeometry(1, 0) };
+const matCache = new Map();
+function mats(color, dim) {
+  const k = color + (dim ? ":d" : "");
+  if (matCache.has(k)) return matCache.get(k);
+  const f = dim ? 0.12 : 1;
+  const m = {
+    core: new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95 * f }),
+    shell: new THREE.MeshPhysicalMaterial({ color, emissive: color, emissiveIntensity: 0.22, roughness: 0.05, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.08, transparent: true, opacity: 0.2 * f, depthWrite: false }),
+    glow: new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity: 0.6 * f, blending: THREE.AdditiveBlending, depthWrite: false }),
+    edge: new THREE.LineBasicMaterial({ color: C.blu, transparent: true, opacity: 0.9 * f }),
+  };
+  matCache.set(k, m); return m;
+}
+function nodeObject(n) {
+  const r = 2.4 * Math.cbrt(n.val), g = new THREE.Group(), m = mats(n.color, n._dim);
+  const glow = new THREE.Sprite(m.glow), shell = new THREE.Mesh(n.kind === "asset" ? GEO.ico : GEO.sphere, m.shell);
+  const core = new THREE.Mesh(n.kind === "asset" ? GEO.oct : GEO.sphere, m.core);
+  shell.scale.setScalar(r);
+  if (n.kind === "asset") {
+    core.scale.setScalar(r * 0.34); glow.scale.setScalar(r * 3);
+    const edge = new THREE.LineSegments(GEO.edges, m.edge); edge.scale.setScalar(r * 1.01);
+    g.add(glow, shell, edge, core); n._parts = { core, shell, glow, edge };
+  } else {
+    core.scale.setScalar(r * (n.kind === "cwe" ? 0.55 : 0.4)); glow.scale.setScalar(r * (n.kind === "cwe" ? 2.2 : 3.6));
+    g.add(glow, shell, core); n._parts = { core, shell, glow };
+  }
+  n._obj = g; n._val0 = n.val; n._paintKey = n.color + (n._dim ? ":d" : "");
+  return g;
+}
+function paint(n) {
+  if (!n._parts) return;
+  const key = n.color + (n._dim ? ":d" : ""); if (key === n._paintKey) return;
+  const m = mats(n.color, n._dim); n._paintKey = key;
+  n._parts.core.material = m.core; n._parts.shell.material = m.shell; n._parts.glow.material = m.glow; if (n._parts.edge) n._parts.edge.material = m.edge;
+}
+
+// ---------- filtros: quitar lo que estorba sin rehacer la red ----------
+const F = { kinds: { asset: true, alta: true, media: true, baja: true, programado: true, parchado: true, recent: true, cwe: true }, internet: false, ransom: false, epss: 0, focus: "" };
+function visible(n) {
+  if (!n) return false;
+  const st = n.state === "aceptado" ? "parchado" : n.state;
+  if (F.kinds[st] === false) return false;
+  if (n.kind === "asset") return (!F.internet || n.ref.exposure === "internet") && (!F.focus || n.id === F.focus);
+  if (n.kind === "cwe") return !F.focus || (n.assets || []).includes(F.focus);
+  if ((n.ref.epss ?? 0) < F.epss) return false;
+  if (F.ransom && n.ref.ransomware !== "Known") return false;
+  if (F.internet && !n.internet) return false;
+  if (F.focus && !(n.assets || []).includes(F.focus)) return false;
+  return true;
+}
+const vis = (x) => visible(typeof x === "object" ? x : nodeById.get(x));
+function refreshVis() { Graph.nodeVisibility((n) => visible(n)).linkVisibility((l) => vis(l.source) && vis(l.target)); }
+
 const Graph = ForceGraph3D()($("graph"))
   .backgroundColor("rgba(0,0,0,0)")
   .showNavInfo(false)
-  .nodeLabel((n) => `<div style="background:rgba(10,12,12,.85);border:1px solid rgba(62,207,142,.3);padding:6px 9px;border-radius:8px;font:12px Inter,system-ui">${n.label}</div>`)
+  .nodeLabel((n) => `<div style="background:rgba(6,10,9,.86);border:1px solid rgba(0,255,156,.35);box-shadow:0 0 18px rgba(0,255,156,.2);padding:6px 9px;border-radius:9px;font:12px Inter,system-ui">${n.label}</div>`)
   .nodeVal((n) => n.val)
-  .nodeColor((n) => n.color)
-  .nodeOpacity(0.92)
-  .nodeResolution(14)
-  .nodeRelSize(3)
+  .nodeThreeObject((n) => n._obj || nodeObject(n))
   .linkColor((l) => l.color)
-  .linkOpacity(0.35)
+  .linkOpacity(0.22)
   .linkWidth((l) => l.w || 0)
   .linkDirectionalParticles((l) => l.particles || 0)
-  .linkDirectionalParticleWidth(1.6)
+  .linkDirectionalParticleWidth(1.8)
   .linkDirectionalParticleColor(() => C.neo)
-  .onNodeClick((n) => select(n, true))
-  .onBackgroundClick(() => {});
-Graph.d3Force("charge").strength(-38);
+  .onNodeClick((n) => select(n, true));
+Graph.d3Force("charge").strength(-45);
+Graph.scene().fog = new THREE.FogExp2(0x000000, 0.0011);
+refreshVis();
 
 function upsertNode(spec) {
   let n = nodeById.get(spec.id);
-  if (!n) { n = { ...spec }; nodeById.set(spec.id, n); } else Object.assign(n, spec);
+  if (!n) { n = { ...spec }; nodeById.set(spec.id, n); return n; }
+  Object.assign(n, spec); paint(n);
+  if (n._obj && n._val0) n._obj.scale.setScalar(Math.cbrt(n.val / n._val0));
   return n;
 }
 function rebuild() {
@@ -117,21 +176,22 @@ function rebuild() {
 
   for (const inv of inventory) {
     const n = exposure.filter((e) => e.inv.id === inv.id).length;
-    add({ id: "a:" + inv.id, kind: "asset", ref: inv, val: 40 + Math.min(n, 60), color: C.asset,
+    add({ id: "a:" + inv.id, kind: "asset", state: "asset", ref: inv, val: 40 + Math.min(n, 60), color: C.asset,
       label: `<b>${esc(inv.asset)}</b><br>${esc(inv.vendor)} ${esc(inv.product)} · ${n} KEV` });
   }
   for (const [cve, e] of cveBest) {
     const v = e.v; v._score = e.score; v._crit = e.inv.criticality;
-    add({ id: "c:" + cve, kind: "cve", ref: v, best: e, val: 1 + 7 * (v.epss ?? 0), color: colorFor(e.score, e.status),
+    const mine = exposure.filter((x) => x.v.cve_id === cve);
+    add({ id: "c:" + cve, kind: "cve", ref: v, best: e, state: stateFor(e.score, e.status), assets: mine.map((x) => "a:" + x.inv.id), internet: mine.some((x) => x.inv.exposure === "internet"), val: 1 + 7 * (v.epss ?? 0), color: colorFor(e.score, e.status),
       label: `<b>${cve}</b> · prioridad ${e.score.toFixed(0)}<br>${esc(v.vendor)} ${esc(v.product)}<br>EPSS ${pct(v.epss)}` });
   }
-  for (const e of exposure) links.push({ source: "a:" + e.inv.id, target: "c:" + e.v.cve_id, color: e.score >= 70 ? C.red : "#4b5553", w: e.score >= 70 ? 0.6 : 0, particles: e.score >= 70 && !e.status ? 2 : 0 });
+  for (const e of exposure) links.push({ source: "a:" + e.inv.id, target: "c:" + e.v.cve_id, color: e.score >= 70 ? C.red : "#3c4a47", w: e.score >= 70 ? 0.5 : 0, particles: e.score >= 70 && !e.status ? 2 : 0 });
 
   // lo que se está explotando ahora (últimos 30 días) aunque no esté en tu stack
   const recent = vulns.filter((v) => daysSince(v.date_added) <= 30 && !cveBest.has(v.cve_id));
   for (const v of recent) {
     v._score = 0; v._crit = 1;
-    add({ id: "c:" + v.cve_id, kind: "recent", ref: v, val: 1 + 7 * (v.epss ?? 0), color: C.pur,
+    add({ id: "c:" + v.cve_id, kind: "recent", state: "recent", assets: [], internet: false, ref: v, val: 1 + 7 * (v.epss ?? 0), color: C.pur,
       label: `<b>${v.cve_id}</b> · explotada hace ${Math.round(daysSince(v.date_added))} días<br>${esc(v.vendor)} ${esc(v.product)} (fuera de tu stack)` });
   }
   // patrones de ataque (CWE) que conectan tu stack con lo que se explota hoy
@@ -139,14 +199,16 @@ function rebuild() {
   for (const v of [...[...cveBest.values()].map((e) => e.v), ...recent]) for (const w of v.cwes || []) cweCount.set(w, (cweCount.get(w) || 0) + 1);
   for (const [w, k] of cweCount) {
     if (k < 2) continue;
-    add({ id: "w:" + w, kind: "cwe", ref: w, val: 2 + k / 4, color: C.cwe, label: `<b>${w}</b> · ${CWE[w] || "patrón de ataque"}<br>${k} vulnerabilidades` });
+    const as = new Set(); for (const e of exposure) if ((e.v.cwes || []).includes(w)) as.add("a:" + e.inv.id);
+    add({ id: "w:" + w, kind: "cwe", state: "cwe", assets: [...as], ref: w, val: 2 + k / 4, color: C.cwe, label: `<b>${w}</b> · ${CWE[w] || "patrón de ataque"}<br>${k} vulnerabilidades` });
   }
-  for (const v of [...[...cveBest.values()].map((e) => e.v), ...recent]) for (const w of v.cwes || []) if (keep.has("w:" + w)) links.push({ source: "c:" + v.cve_id, target: "w:" + w, color: "#2c3533" });
+  for (const v of [...[...cveBest.values()].map((e) => e.v), ...recent]) for (const w of v.cwes || []) if (keep.has("w:" + w)) links.push({ source: "c:" + v.cve_id, target: "w:" + w, color: "#1f5f57" });
 
   for (const id of [...nodeById.keys()]) if (!keep.has(id)) nodeById.delete(id);
   applyAxes();
   Graph.graphData({ nodes: [...nodeById.values()], links });
-  renderQueue(); renderForecast(); renderTicker();
+  renderQueue(); renderForecast(); renderTicker(); renderFilters(); refreshVis();
+  if (window.onRadarData) window.onRadarData();
   if (selected && nodeById.has(selected.id)) select(nodeById.get(selected.id), false);
   $("status").textContent = `${vulns.length.toLocaleString()} vulnerabilidades explotadas · ${inventory.length} activos del equipo "${TEAM}" · ${exposure.length} exposiciones` +
     (lastSync ? ` · sincronizado ${new Date(lastSync.ran_at).toLocaleString("es-MX", { dateStyle: "short", timeStyle: "short" })}` : "");
@@ -193,6 +255,7 @@ function renderForecast() {
     rows.push({ vendor, lam, p, last, n: vs.length });
   }
   rows.sort((a, b) => b.p - a.p);
+  vendorFc = rows;
   $("forecast").innerHTML = rows.map((r) => `<div class="row" data-q="${esc(r.vendor)}"><div class="grow"><div class="ell">${esc(r.vendor)} <span class="mut">· ${r.n} en KEV · última ${r.last ?? "—"}</span></div>
     <div class="bar"><i style="width:${(r.p * 100).toFixed(0)}%"></i></div></div><div class="num">${pct(r.p)}</div></div>`).join("");
 }
@@ -221,7 +284,13 @@ function select(n, move) {
       <div class="kv"><div>Exposición</div><div>${inv.exposure === "internet" ? "Expuesto a internet" : "Red interna"}</div><div>Criticidad</div><div>${["", "Baja", "Importante", "Crítica"][inv.criticality]}</div>
       <div>KEV que aplican</div><div>${ex.length}</div><div>Pendientes</div><div>${ex.filter((e) => !e.status).length}</div></div>
       <h2>Lo más urgente</h2>${top.map((e) => `<div class="row" data-id="c:${e.v.cve_id}"><i class="dot" style="background:${colorFor(e.score, e.status)}"></i><div class="grow ell">${e.v.cve_id} <span class="mut">${esc(e.v.name || "")}</span></div><div class="num">${e.score.toFixed(0)}</div></div>`).join("")}
-      <div class="acts"><button id="delAsset">Quitar del inventario</button></div>`;
+      <div class="acts"><button id="expAsset">${inv.exposure === "internet" ? "Es de red interna" : "Está expuesto a internet"}</button>
+      <select id="critAsset" style="width:auto"><option value="3">Crítico</option><option value="2">Importante</option><option value="1">Bajo</option></select>
+      <button id="focAsset">${F.focus === n.id ? "Ver todo" : "Ver solo este activo"}</button><button id="delAsset">Quitar</button></div>`;
+    $("critAsset").value = inv.criticality;
+    $("critAsset").onchange = async (e) => { await sb.from("inventory").update({ criticality: +e.target.value }).eq("id", inv.id); toast("Criticidad actualizada"); };
+    $("expAsset").onclick = async () => { await sb.from("inventory").update({ exposure: inv.exposure === "internet" ? "interna" : "internet" }).eq("id", inv.id); toast("Exposición actualizada"); };
+    $("focAsset").onclick = () => { F.focus = F.focus === n.id ? "" : n.id; renderFilters(); refreshVis(); select(n, false); };
     $("delAsset").onclick = async () => { await sb.from("inventory").delete().eq("id", inv.id); toast("Activo quitado"); };
   } else if (n.kind === "cve" || n.kind === "recent") {
     const v = n.ref, e = n.best;
@@ -258,23 +327,42 @@ function showCveOnly(v) { select({ kind: "recent", ref: v, id: "x" }, false); }
 function search() {
   const q = norm($("q").value); if (!q) return;
   const hits = [...nodeById.values()].filter((n) => norm(n.label.replace(/<[^>]+>/g, " ")).includes(q) || (q === "ransomware" && n.ref?.ransomware === "Known"));
-  for (const n of nodeById.values()) n._dim = hits.length && !hits.includes(n);
-  Graph.nodeColor((n) => (n._dim ? "#1b2120" : n.color));
+  for (const n of nodeById.values()) { n._dim = hits.length > 0 && !hits.includes(n); paint(n); }
   if (hits[0]) select(hits.sort((a, b) => (b.ref?._score ?? 0) - (a.ref?._score ?? 0))[0], true);
   toast(`${hits.length} coincidencias`);
 }
 $("q").addEventListener("keydown", (e) => { if (e.key === "Enter") search(); });
-$("q").addEventListener("input", () => { if (!$("q").value) { for (const n of nodeById.values()) n._dim = false; Graph.nodeColor((n) => n.color); } });
+$("q").addEventListener("input", () => { if (!$("q").value) for (const n of nodeById.values()) { n._dim = false; paint(n); } });
 
-// ---------- inventario ----------
-$("fAdd").onclick = async () => {
-  const asset = $("fAsset").value.trim(), raw = $("fProd").value.trim();
-  if (!asset || !raw) return toast("Escribe el activo y el producto");
-  let [vendor, product] = raw.includes("·") ? raw.split("·").map((s) => s.trim()) : [raw.split(" ")[0], raw.split(" ").slice(1).join(" ") || raw];
-  const { error } = await sb.from("inventory").insert({ team: TEAM, asset, vendor, product, exposure: $("fExp").value, criticality: +$("fCrit").value });
-  if (error) return toast("No se pudo agregar: " + error.message);
-  $("fAsset").value = ""; $("fProd").value = ""; toast(`${asset} agregado: el equipo lo ve en tiempo real`);
-};
+// ---------- barra de filtros ----------
+const KIND_LABEL = { asset: ["Activos", C.asset], alta: ["Alta", C.red], media: ["Media", C.amb], baja: ["Baja", C.low], programado: ["Programado", C.blu], parchado: ["Parchado", C.grn], recent: ["Explotada fuera de tu stack", C.pur], cwe: ["Patrones CWE", C.cwe] };
+function renderFilters() {
+  const cnt = {}; for (const n of nodeById.values()) { const k = n.state === "aceptado" ? "parchado" : n.state; cnt[k] = (cnt[k] || 0) + 1; }
+  const focusName = F.focus && nodeById.get(F.focus)?.ref.asset;
+  $("filters").innerHTML = Object.entries(KIND_LABEL).map(([k, [lab, col]]) => `<span class="chip ${F.kinds[k] ? "" : "off"}" data-kind="${k}"><i class="dot" style="background:${col};color:${col}"></i>${lab} <span class="mut num">${cnt[k] || 0}</span></span>`).join("") +
+    `<span class="chip ${F.internet ? "on" : ""}" data-flag="internet">Solo expuesto a internet</span><span class="chip ${F.ransom ? "on" : ""}" data-flag="ransom">Solo ransomware</span>` +
+    `<span class="chip range">EPSS ≥ <input type="range" id="fEpss" min="0" max="0.9" step="0.05" value="${F.epss}"><b class="num" id="fEpssV">${Math.round(F.epss * 100)}%</b></span>` +
+    (focusName ? `<span class="chip on" data-flag="focus">Solo ${esc(focusName)} ✕</span>` : "") +
+    `<span class="chip" data-flag="reset">Limpiar</span>`;
+  $("fEpss").oninput = (e) => { F.epss = +e.target.value; $("fEpssV").textContent = Math.round(F.epss * 100) + "%"; refreshVis(); };
+}
+$("filters").addEventListener("click", (ev) => {
+  const k = ev.target.closest("[data-kind]"); const f = ev.target.closest("[data-flag]");
+  if (k) F.kinds[k.dataset.kind] = !F.kinds[k.dataset.kind];
+  else if (f) {
+    const fl = f.dataset.flag;
+    if (fl === "focus") F.focus = "";
+    else if (fl === "reset") { for (const x in F.kinds) F.kinds[x] = true; F.internet = F.ransom = false; F.epss = 0; F.focus = ""; }
+    else F[fl] = !F[fl];
+  } else return;
+  renderFilters(); refreshVis();
+});
+
+// ---------- pestañas ----------
+document.querySelectorAll(".tab").forEach((t) => (t.onclick = () => {
+  document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("act", x === t));
+  document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("act", p.id === t.dataset.tab));
+}));
 
 // ---------- sincronización en vivo ----------
 $("sync").onclick = async () => {
@@ -323,7 +411,9 @@ async function runLSTM() {
   const best = Object.keys(errs).sort((a, b) => errs[a] - errs[b])[0];
   const names = { lstm: "LSTM", naive: "igual que el mes pasado", prom3: "promedio de 3 meses" };
   const next = fc[best];
+  FC = { next, share: 0, best: names[best], errs, lstm: fc.lstm };
   const share = mine.slice(-12).reduce((a, b) => a + b, 0) / Math.max(1, counts.slice(-12).reduce((a, b) => a + b, 0));
+  FC.share = share; FC.mes = new Date(Math.floor((end + 1) / 12), (end + 1) % 12, 1).toLocaleDateString("es-MX", { month: "long", year: "numeric" });
   drawSpark(counts, test, fc.lstm);
   const k = end + 1, mesSig = new Date(Math.floor(k / 12), k % 12, 1).toLocaleDateString("es-MX", { month: "long", year: "numeric" });
   box.innerHTML = `Pronóstico para <b>${mesSig}</b> (modelo con menor error: <b>${names[best]}</b>): <b style="color:${C.neo}">${next.toFixed(0)}</b> nuevas vulnerabilidades explotadas en KEV; con la proporción de tu stack en 12 meses (${pct(share)}), <b style="color:${C.neo}">≈ ${(next * share).toFixed(1)}</b> te tocarían a ti.<br>
