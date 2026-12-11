@@ -42,6 +42,12 @@
   .opt{padding:4px 9px;border-radius:99px;border:1px solid rgba(34,211,238,.35);background:rgba(34,211,238,.06);cursor:pointer;font-size:12px}
   .opt:hover{background:rgba(34,211,238,.16)}.opt.sel{background:rgba(0,255,156,.16);border-color:rgba(0,255,156,.7);box-shadow:0 0 10px rgba(0,255,156,.3)}
   .opt small{color:var(--mut)}
+  .optActs{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;padding-top:9px;border-top:1px dashed rgba(255,255,255,.12)}
+  .optBtn{border-radius:9px;font-size:12px;padding:6px 13px;cursor:pointer}
+  .optBtn.next{background:linear-gradient(135deg,#3ecf8e,#00ff9c);color:#03130b;border:1px solid transparent;font-weight:700;box-shadow:0 0 16px rgba(0,255,156,.3)}
+  .optBtn.next::after{content:"  →"}.optBtn.next:hover{box-shadow:0 0 22px rgba(0,255,156,.5);filter:brightness(1.06)}
+  .optBtn.ghost{background:transparent;border:1px solid rgba(255,255,255,.14);color:var(--mut)}.optBtn.ghost:hover{color:var(--tx);border-color:rgba(255,255,255,.3)}
+  .msg .used{opacity:.45;pointer-events:none;box-shadow:none}
   .composer{display:flex;gap:6px;padding:10px;border-top:1px solid var(--line)}
   #right{position:fixed;top:76px;right:12px;width:360px;max-height:calc(100% - 134px);overflow:auto;padding:16px;z-index:4}
   h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin:14px 0 8px;font-weight:600}h2:first-child{margin-top:0}
@@ -99,7 +105,6 @@
   .dd-opt.sel{color:#c9ffe9}.dd-opt.sel::after{content:"✓";color:var(--neo);text-shadow:0 0 8px var(--neo)}
   header button{white-space:nowrap}
   header .sub{flex:1 1 auto;min-width:0}
-  #axsel{display:none;align-items:center;gap:5px}#axsel.on{display:inline-flex}
   /* apoyos del asistente */
   .tools{padding:8px 10px 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
   .seg{display:flex;gap:3px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:10px;padding:3px}
@@ -128,8 +133,84 @@
   .gl.flash{background:rgba(34,211,238,.08);border-radius:8px;padding-left:8px}
   .hl{outline:2px solid var(--neo)!important;box-shadow:0 0 0 6px rgba(0,255,156,.18),0 0 30px rgba(0,255,156,.45)!important;transition:box-shadow .2s}
   .lg{display:grid;grid-template-columns:22px 1fr;gap:6px 10px;align-items:center;font-size:12px;margin:8px 0}
-  @media (max-width:1100px){#filters{left:12px;right:12px;top:auto;bottom:56px}}
-  @media (max-width:900px){#left{width:auto;right:12px;bottom:auto;height:45%}#right{top:auto;bottom:56px;left:12px;width:auto;max-height:35%}header .sub{display:none}}
+  /* header: estado corto con detalle al pasar el mouse, vista, idioma y datos en vivo */
+  .statusWrap{position:relative;flex:1 1 auto;min-width:0;display:flex;align-items:center;cursor:default}
+  .statusWrap .sub{display:block;max-width:100%}
+  .pop{position:absolute;top:calc(100% + 12px);left:0;min-width:300px;max-width:380px;display:none;padding:11px 13px;z-index:30;font-size:12px;line-height:1.5;color:#d6dbda;white-space:normal;
+    background:rgba(8,12,11,.94);border:1px solid rgba(62,207,142,.35);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.6),0 0 24px rgba(0,255,156,.12)}
+  .pop b{color:#c9ffe9}
+  .statusWrap:hover .pop,.statusWrap:focus .pop,.live:hover .pop,.live:focus-within .pop{display:block;animation:ddIn .12s ease-out}
+  .seg.view{flex:none;width:auto}.seg.view span{flex:none;padding:5px 12px}
+  .live{position:relative;display:flex;align-items:center;gap:8px;flex:none;padding:3px 3px 3px 10px;border-radius:11px;border:1px solid var(--line);background:rgba(255,255,255,.03)}
+  .live .pop{left:auto;right:0}
+  .liveTxt{font-size:12px;color:var(--mut);white-space:nowrap}
+  .pulse{width:8px;height:8px;border-radius:50%;background:var(--neo);box-shadow:0 0 0 0 rgba(0,255,156,.6);animation:pulse 1.8s infinite;flex:none}
+  .live.busy .pulse{background:var(--cy);animation-duration:.7s}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(0,255,156,.55)}70%{box-shadow:0 0 0 8px rgba(0,255,156,0)}100%{box-shadow:0 0 0 0 rgba(0,255,156,0)}}
+  #axesBar{position:fixed;left:374px;right:384px;bottom:58px;z-index:5;display:none;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 8px;padding:7px 12px;font-size:12px;color:var(--mut);width:max-content;max-width:calc(100% - 758px);margin:0 auto}
+  #axesBar.on{display:flex}#axesBar b{color:var(--tx);font-weight:600;margin-right:2px}
+  /* vistas de operación: tablero y calendario */
+  #viewPanel{position:fixed;top:76px;left:374px;right:384px;bottom:58px;z-index:4;display:none;padding:12px;overflow:hidden}
+  #viewPanel.on{display:flex;flex-direction:column}#view{display:flex;flex-direction:column;min-height:0;flex:1}
+  body.opview #filters,body.opview #axesBar{display:none!important}
+  body.opview #graph{opacity:.18;filter:blur(2px);pointer-events:none;transition:opacity .3s}
+  .vhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}.vhead .sp{flex:1}
+  .kcols{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(170px,1fr));gap:10px;overflow-x:auto}
+  .kcol{display:flex;flex-direction:column;min-height:0;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.02);transition:all .15s}
+  .kcol.dropok{border-color:rgba(0,255,156,.6);box-shadow:0 0 18px rgba(0,255,156,.2) inset}
+  .khead{display:flex;align-items:center;gap:7px;padding:9px 10px;border-bottom:1px solid var(--line)}.khead .num{margin-left:auto}
+  .klist{flex:1;overflow:auto;padding:8px;display:flex;flex-direction:column;gap:7px}
+  .kcard{padding:8px 9px;border-radius:10px;border:1px solid var(--line);border-left:3px solid var(--c);background:rgba(10,14,13,.7);cursor:grab;transition:all .15s}
+  .kcard:hover{border-color:rgba(62,207,142,.4);box-shadow:0 0 14px rgba(0,255,156,.12);transform:translateY(-1px)}.kcard.dragging{opacity:.4}
+  .ktop{display:flex;justify-content:space-between;align-items:center}.kscore{font-size:11px;padding:0 7px;border-radius:99px;border:1px solid var(--c);color:var(--c)}
+  .kfoot{font-size:11px;color:var(--mut);margin-top:3px}.kmeta{font-size:11px;color:#bff6ff;margin-top:5px;border-top:1px dashed var(--line);padding-top:4px}
+  .kempty{font-size:12px;color:var(--mut);text-align:center;padding:16px 0;border:1px dashed var(--line);border-radius:10px}
+  .kmore{width:100%}
+  .cgrid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(7,1fr);grid-auto-rows:minmax(64px,1fr);gap:4px;overflow:auto}
+  .cwd{font-size:11px;color:var(--mut);text-align:center;text-transform:capitalize;padding:2px 0}
+  .cday{border:1px solid var(--line);border-radius:9px;padding:4px;display:flex;flex-direction:column;gap:3px;min-width:0;overflow:hidden;transition:all .15s}
+  .cday.out{border-color:transparent}.cday.today{border-color:rgba(0,255,156,.6);box-shadow:0 0 14px rgba(0,255,156,.15) inset}.cday.dropok{background:rgba(0,255,156,.08)}
+  .cnum{font-size:11px;color:var(--mut)}.cday.today .cnum{color:var(--neo);font-weight:700}
+  .cev{display:block;font-size:10px;padding:2px 6px;border-radius:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+  .vhead .cev{display:inline-block}
+  .cev.win{background:rgba(34,211,238,.14);border:1px solid rgba(34,211,238,.5);color:#bff6ff}.cev.win:hover{box-shadow:0 0 10px rgba(34,211,238,.35)}
+  .cev.due{border:1px dashed rgba(255,45,111,.6);color:#ffc2d4}
+  #dlg{position:fixed;left:50%;top:30%;transform:translateX(-50%);z-index:70;width:min(360px,calc(100% - 24px));padding:16px;display:none}#dlg.open{display:block;animation:ddIn .15s}
+  #dlg input{margin-top:4px}
+  @media (max-width:1240px){#viewPanel{left:334px;right:344px}}
+  @media (max-width:900px){#viewPanel{top:112px;left:12px;right:12px;bottom:calc(44vh + 64px)}.kcols{grid-template-columns:repeat(4,220px)}body.opview #right.has{display:none}}
+  /* switch de idioma */
+  .lang{position:relative;display:inline-flex;align-items:center;flex:none;height:30px;padding:3px;border-radius:99px;border:1px solid var(--line);background:rgba(255,255,255,.04);cursor:pointer;user-select:none}
+  .lang span{position:relative;z-index:1;width:34px;text-align:center;font-size:11px;font-weight:600;letter-spacing:.04em;color:var(--mut);transition:color .2s}
+  .lang::before{content:"";position:absolute;top:3px;bottom:3px;left:3px;width:34px;border-radius:99px;background:rgba(62,207,142,.2);border:1px solid rgba(0,255,156,.6);box-shadow:0 0 12px rgba(0,255,156,.35);transition:transform .22s ease}
+  .lang[data-lang="en"]::before{transform:translateX(34px)}
+  .lang[data-lang="es"] span[data-l="es"],.lang[data-lang="en"] span[data-l="en"]{color:#d9fff0}
+  .lang:hover{border-color:rgba(62,207,142,.45)}
+  .short{display:none}
+  /* pantallas medianas: paneles más angostos, los filtros siguen entre ellos */
+  @media (max-width:1240px){#left{width:310px}#right,#help{width:320px}#filters{left:334px;right:344px}}
+  @media (max-width:1040px){.liveTxt{display:none}.dd-btn{padding:5px 22px 5px 8px;background-position:right 6px center}}
+  @media (max-width:1240px){#axesBar{left:334px;right:344px;max-width:calc(100% - 678px)}}
+  /* tableta y celular: filtros en una fila deslizable, asistente abajo, detalle arriba solo al elegir un nodo */
+  @media (max-width:900px){
+    header{gap:8px;padding:0 10px}header h1{font-size:14px}.long{display:none}.short{display:inline}
+    .statusWrap{display:none}
+    #axesBar{bottom:calc(44vh + 64px);left:12px;right:70px;transform:none;overflow-x:auto}
+    #filters{left:12px;right:12px;top:74px;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;padding-bottom:4px}
+    #filters .chip{flex:none}
+    #left{top:auto;left:12px;right:12px;bottom:56px;width:auto;height:44vh}
+    #right{top:112px;left:12px;right:12px;width:auto;max-height:calc(56vh - 190px);display:none}
+    #right.has{display:block}
+    #help{top:112px;left:12px;right:12px;width:auto;bottom:calc(44vh + 64px)}
+    #fab{bottom:calc(44vh + 66px)}
+    #toast{bottom:calc(44vh + 66px)}
+    #ticker{height:34px;font-size:12px}
+  }
+  @media (max-width:700px){header h1{display:none}.seg.view span{padding:5px 7px;font-size:11px}.syncLbl{display:none}.live{padding-left:8px}}
+  @media (max-width:520px){header h1 em{display:none}#logo{width:26px;height:26px}.lang span{width:30px}.lang::before{width:30px}.lang[data-lang="en"]::before{transform:translateX(30px)}}
+  @media (max-height:640px) and (min-width:901px){#help{bottom:56px}#fab{bottom:56px;right:390px}}
+  .closeDetail{display:none}
+  @media (max-width:900px){.closeDetail{display:inline-block;float:right;padding:2px 8px}}
 </style>
 </head>
 <body>
@@ -137,56 +218,62 @@
 
 <header class="glass">
   <img id="logo" src="logo.svg" alt="">
-  <h1>Radar de <em>parches</em></h1>
-  <div class="sub" id="status">Cargando KEV + EPSS…</div>
-  <div class="axes">
-    <button id="mode">Ver por ejes</button>
-    <span id="axsel">X <select id="ax"></select> Y <select id="ay"></select> Z <select id="az"></select></span>
+  <h1 data-en="Patch <em>Radar</em>">Radar de <em>parches</em></h1>
+  <div class="statusWrap" tabindex="0"><span class="sub" id="status" data-en="Loading KEV + EPSS…">Cargando KEV + EPSS…</span><div class="pop" id="statusPop"></div></div>
+  <div class="seg view" id="viewSeg"><span data-view="red" class="act" data-en="Network">Red</span><span data-view="ejes" data-en="Axes">Ejes</span><span data-view="tablero" data-en="Board">Tablero</span><span data-view="calendario" data-en="Calendar">Calendario</span></div>
+  <div class="lang" id="lang" role="switch" tabindex="0" aria-label="Idioma / Language"><span data-l="es">ES</span><span data-l="en">EN</span></div>
+  <div class="live" id="live" tabindex="0">
+    <i class="pulse"></i><span class="liveTxt" id="liveTxt"></span>
+    <button id="sync" class="pri"></button>
+    <div class="pop" id="livePop"></div>
   </div>
-  <button id="sync" class="pri">Sincronizar CISA + FIRST</button>
 </header>
+<div id="axesBar" class="glass"><b data-en="Axes">Ejes</b> X <select id="ax"></select> Y <select id="ay"></select> Z <select id="az"></select></div>
 
 <div id="filters"></div>
+<section id="viewPanel" class="glass"><div id="view"></div></section>
+<div id="dlg" class="glass" role="dialog"></div>
 
 <aside id="left" class="glass">
-  <div class="tabs"><div class="tab act" data-tab="paneChat">Asistente</div><div class="tab" data-tab="paneQueue">Prioridades</div><div class="tab" data-tab="paneFc">Pronóstico</div></div>
+  <div class="tabs"><div class="tab act" data-tab="paneChat" data-en="Assistant">Asistente</div><div class="tab" data-tab="paneQueue" data-en="Priorities">Prioridades</div><div class="tab" data-tab="paneFc" data-en="Forecast">Pronóstico</div></div>
   <section id="paneChat" class="pane act">
     <div id="msgs"></div>
     <div class="tools">
-      <div class="seg" id="seg"><span data-mode="preguntar" class="act">Preguntar al radar</span><span data-mode="agregar">Agregar al inventario</span></div>
+      <div class="seg" id="seg"><span data-mode="preguntar" class="act" data-en="Ask the radar">Preguntar al radar</span><span data-mode="agregar" data-en="Add to inventory">Agregar al inventario</span></div>
       <div class="ctx" id="ctx"></div>
       <div class="qchips" id="qchips"></div>
       <div class="detect" id="detect"></div>
     </div>
-    <div class="composer"><input id="ask" placeholder="Escribe tu pregunta o toca una opción de arriba"><button id="send" class="pri">Enviar</button></div>
+    <div class="composer"><input id="ask"><button id="send" class="pri" data-en="Send">Enviar</button></div>
   </section>
   <section id="paneQueue" class="pane">
-    <h2>Buscar</h2>
-    <input id="q" placeholder="CVE, producto, activo o patrón (FortiOS, CWE-78…)">
-    <h2>Qué parchar primero <span class="term" data-term="prioridad">¿cómo se ordena?</span></h2>
+    <h2 data-en="Search">Buscar</h2>
+    <input id="q" placeholder="CVE, producto, activo o patrón (FortiOS, CWE-78…)" data-en-ph="CVE, product, asset or pattern (FortiOS, CWE-78…)">
+    <h2><span data-en="What to patch first">Qué parchar primero</span> <span class="term" data-term="prioridad" data-en="how is it ranked?">¿cómo se ordena?</span></h2>
     <div id="queue"></div>
   </section>
   <section id="paneFc" class="pane">
-    <h2>Próximo paso · siguientes 30 días <span class="term" data-term="pronostico">¿qué es?</span></h2>
-    <div class="why">Probabilidad de que CISA confirme una nueva vulnerabilidad explotada de cada proveedor de tu stack (Poisson sobre su historial KEV, con más peso a los meses recientes).</div>
+    <h2><span data-en="Next step · next 30 days">Próximo paso · siguientes 30 días</span> <span class="term" data-term="pronostico" data-en="what is it?">¿qué es?</span></h2>
+    <div class="why" data-en="Probability that CISA confirms a new exploited vulnerability for each vendor in your stack (Poisson over its KEV history, weighting recent months more).">Probabilidad de que CISA confirme una nueva vulnerabilidad explotada de cada proveedor de tu stack (Poisson sobre su historial KEV, con más peso a los meses recientes).</div>
     <div id="forecast"></div>
-    <h2>Red neuronal LSTM · carga de parches <span class="term" data-term="lstm">¿qué es?</span></h2>
+    <h2><span data-en="LSTM neural network · patch workload">Red neuronal LSTM · carga de parches</span> <span class="term" data-term="lstm" data-en="what is it?">¿qué es?</span></h2>
     <canvas id="spark" width="640" height="180"></canvas>
-    <div id="lstm" class="why">Entrenando en tu navegador…</div>
+    <div id="lstm" class="why" data-en="Training in your browser…">Entrenando en tu navegador…</div>
   </section>
 </aside>
 
 <aside id="right" class="glass">
-  <h2>Detalle</h2>
-  <div id="detail" class="mut">Haz clic en un nodo. Los activos de tu equipo son los poliedros con aristas cian; cada esfera de vidrio es una vulnerabilidad que CISA confirma como explotada y su tamaño es la probabilidad EPSS de explotación en 30 días. Usa los filtros de arriba para quitar lo que estorba.</div>
+  <button class="closeDetail" id="closeDetail" aria-label="Cerrar">✕</button>
+  <h2 data-en="Details">Detalle</h2>
+  <div id="detail" class="mut" data-en="Click a node. Your team's assets are the glass polyhedra with cyan edges; each glass sphere is a vulnerability CISA confirms as exploited, and its size is the EPSS probability of exploitation in 30 days. Use the filters above to hide what gets in the way.">Haz clic en un nodo. Los activos de tu equipo son los poliedros con aristas cian; cada esfera de vidrio es una vulnerabilidad que CISA confirma como explotada y su tamaño es la probabilidad EPSS de explotación en 30 días. Usa los filtros de arriba para quitar lo que estorba.</div>
 </aside>
 
-<div id="ticker" class="glass"><span class="mut">Explotadas recientemente (CISA KEV):</span></div>
+<div id="ticker" class="glass"></div>
 <div id="toast" class="glass"></div>
-<button id="fab" title="Ayuda">?<span>Cómo usar el radar</span></button>
+<button id="fab" title="Ayuda" data-en-title="Help">?<span data-en="How to use the radar">Cómo usar el radar</span></button>
 <aside id="help" class="glass">
-  <div class="hh"><b style="font-size:14px">Ayuda</b><div class="sp"></div><button id="helpClose">Cerrar</button></div>
-  <div class="tabs" style="padding:0 12px"><div class="tab act" data-htab="como">Cómo se usa</div><div class="tab" data-htab="red">Qué ves</div><div class="tab" data-htab="glosario">Glosario</div></div>
+  <div class="hh"><b style="font-size:14px" data-en="Help">Ayuda</b><div class="sp"></div><button id="helpClose" data-en="Close">Cerrar</button></div>
+  <div class="tabs" style="padding:0 12px"><div class="tab act" data-htab="como" data-en="How to use">Cómo se usa</div><div class="tab" data-htab="red" data-en="What you see">Qué ves</div><div class="tab" data-htab="glosario" data-en="Glossary">Glosario</div></div>
   <div class="hb" id="helpBody"></div>
 </aside>
 
@@ -199,8 +286,10 @@
   window.THREE = THREE; window.ForceGraph3D = ForceGraph3D;
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4/dist/tf.min.js" defer></script>
+<script src="i18n.js" defer></script>
 <script src="app.js" defer></script>
 <script src="asistente.js" defer></script>
+<script src="views.js" defer></script>
 <script src="ayuda.js" defer></script>
 <script src="ui.js" defer></script>
 </body>

@@ -2,24 +2,31 @@
 const SUPABASE_URL = "https://izvbgppeceoafcgeuywx.supabase.co";
 const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml6dmJncHBlY2VvYWZjZ2V1eXd4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5NDc5MTcsImV4cCI6MjExMjUyMzkxN30.qTbqIiOa-O4oWr3K9U0WE7whF2cN-4Xu0I0LNiN3RSM"; // llave pública (anon); la seguridad la ponen las políticas RLS
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-const TEAM = new URLSearchParams(location.search).get("equipo") || "demo";
+const TEAM = new URLSearchParams(location.search).get("equipo") || new URLSearchParams(location.search).get("team") || "demo";
 
 const C = { red: "#ff2d6f", amb: "#ffb547", low: "#7c8a89", blu: "#22d3ee", grn: "#00ff9c", pur: "#b388ff", asset: "#e8fff6", cwe: "#5eead4", neo: "#00ff9c", acc: "#4b5563" };
 const CWE = {
-  "CWE-78": "Inyección de comandos del SO", "CWE-77": "Inyección de comandos", "CWE-502": "Deserialización insegura", "CWE-416": "Uso después de liberar",
-  "CWE-94": "Inyección de código", "CWE-287": "Autenticación rota", "CWE-20": "Validación de entrada", "CWE-22": "Path traversal",
-  "CWE-787": "Escritura fuera de límites", "CWE-119": "Desbordamiento de memoria", "CWE-89": "Inyección SQL", "CWE-306": "Falta de autenticación",
-  "CWE-843": "Confusión de tipos", "CWE-79": "XSS", "CWE-918": "SSRF", "CWE-269": "Gestión de privilegios", "CWE-863": "Autorización incorrecta",
-  "CWE-434": "Subida de archivos sin control", "CWE-288": "Evasión de autenticación", "CWE-476": "Puntero nulo", "CWE-125": "Lectura fuera de límites",
-  "CWE-190": "Desbordamiento de enteros", "CWE-122": "Desbordamiento de heap", "CWE-284": "Control de acceso", "CWE-862": "Falta de autorización",
-  "CWE-798": "Credenciales embebidas", "CWE-611": "XXE", "CWE-400": "Consumo de recursos", "CWE-200": "Exposición de información", "CWE-121": "Desbordamiento de pila",
+  "CWE-78": ["Inyección de comandos del SO", "OS command injection"], "CWE-77": ["Inyección de comandos", "Command injection"], "CWE-502": ["Deserialización insegura", "Insecure deserialization"],
+  "CWE-416": ["Uso después de liberar", "Use after free"], "CWE-94": ["Inyección de código", "Code injection"], "CWE-287": ["Autenticación rota", "Broken authentication"],
+  "CWE-20": ["Validación de entrada", "Improper input validation"], "CWE-22": ["Path traversal", "Path traversal"], "CWE-787": ["Escritura fuera de límites", "Out-of-bounds write"],
+  "CWE-119": ["Desbordamiento de memoria", "Memory buffer overflow"], "CWE-89": ["Inyección SQL", "SQL injection"], "CWE-306": ["Falta de autenticación", "Missing authentication"],
+  "CWE-843": ["Confusión de tipos", "Type confusion"], "CWE-79": ["XSS", "XSS"], "CWE-918": ["SSRF", "SSRF"], "CWE-269": ["Gestión de privilegios", "Improper privilege management"],
+  "CWE-863": ["Autorización incorrecta", "Incorrect authorization"], "CWE-434": ["Subida de archivos sin control", "Unrestricted file upload"], "CWE-288": ["Evasión de autenticación", "Authentication bypass"],
+  "CWE-476": ["Puntero nulo", "Null pointer dereference"], "CWE-125": ["Lectura fuera de límites", "Out-of-bounds read"], "CWE-190": ["Desbordamiento de enteros", "Integer overflow"],
+  "CWE-122": ["Desbordamiento de heap", "Heap overflow"], "CWE-284": ["Control de acceso", "Improper access control"], "CWE-862": ["Falta de autorización", "Missing authorization"],
+  "CWE-798": ["Credenciales embebidas", "Hard-coded credentials"], "CWE-611": ["XXE", "XXE"], "CWE-400": ["Consumo de recursos", "Uncontrolled resource consumption"],
+  "CWE-200": ["Exposición de información", "Information exposure"], "CWE-121": ["Desbordamiento de pila", "Stack overflow"],
 };
+const cweName = (w) => (CWE[w] ? CWE[w][LANG === "en" ? 1 : 0] : "");
+const STATUS = { programado: ["programado", "scheduled"], parchado: ["parchado", "patched"], aceptado: ["riesgo aceptado", "risk accepted"] };
+const stLabel = (st) => (STATUS[st] ? STATUS[st][LANG === "en" ? 1 : 0] : st);
+const PARTS = { epss: ["EPSS", "EPSS"], exposicion: ["exposición", "exposure"], criticidad: ["criticidad", "criticality"], ransomware: ["ransomware", "ransomware"], recencia: ["recencia", "recency"] };
 const DIMS = {
-  epss: { label: "EPSS", f: (v) => v.percentile ?? 0 },
-  recencia: { label: "Recencia", f: (v) => recency(v) },
-  prioridad: { label: "Prioridad", f: (v) => (v._score ?? 0) / 100 },
-  criticidad: { label: "Criticidad", f: (v) => (v._crit ?? 2) / 3 },
-  vence: { label: "Vencimiento", f: (v) => { const d = daysTo(v.due_date); return Math.max(0, Math.min(1, 1 - d / 365)); } },
+  epss: { label: () => "EPSS", f: (v) => v.percentile ?? 0 },
+  recencia: { label: () => tr("Recencia", "Recency"), f: (v) => recency(v) },
+  prioridad: { label: () => tr("Prioridad", "Priority"), f: (v) => (v._score ?? 0) / 100 },
+  criticidad: { label: () => tr("Criticidad", "Criticality"), f: (v) => (v._crit ?? 2) / 3 },
+  vence: { label: () => tr("Vencimiento", "Due date"), f: (v) => { const d = daysTo(v.due_date); return Math.max(0, Math.min(1, 1 - d / 365)); } },
 };
 
 let vulns = [], inventory = [], actions = [], lastSync = null, FC = null, vendorFc = [];
@@ -58,11 +65,9 @@ function matches(inv, v) {
   const vOk = kv.includes(iv) || iv.includes(kv);
   return vOk && (kp.includes(ip) || ip.includes(kp));
 }
-function statusOf(cve, asset) {
-  let st = null;
-  for (const a of actions) if (a.cve_id === cve && (!a.asset || a.asset === asset)) st = a.status;
-  return st;
-}
+// última decisión del equipo sobre una vulnerabilidad ("pendiente" = se regresó a la fila)
+function actionOf(cve) { let a = null; for (const x of actions) if (x.cve_id === cve) a = x; return a; }
+function statusOf(cve) { const st = actionOf(cve)?.status; return st && st !== "pendiente" ? st : null; }
 function score(v, inv) {
   const p = v.percentile ?? 0, e = inv.exposure === "internet" ? 1 : 0.4, c = inv.criticality / 3;
   const r = v.ransomware === "Known" ? 1 : 0, u = recency(v);
@@ -197,7 +202,7 @@ function rebuild() {
     const v = e.v; v._score = e.score; v._crit = e.inv.criticality;
     const mine = exposure.filter((x) => x.v.cve_id === cve);
     add({ id: "c:" + cve, kind: "cve", ref: v, best: e, state: stateFor(e.score, e.status), assets: mine.map((x) => "a:" + x.inv.id), internet: mine.some((x) => x.inv.exposure === "internet"), val: 1 + 7 * (v.epss ?? 0), color: colorFor(e.score, e.status),
-      label: `<b>${cve}</b> · prioridad ${e.score.toFixed(0)}<br>${esc(v.vendor)} ${esc(v.product)}<br>EPSS ${pct(v.epss)}` });
+      label: `<b>${cve}</b> · ${tr("prioridad", "priority")} ${e.score.toFixed(0)}<br>${esc(v.vendor)} ${esc(v.product)}<br>EPSS ${pct(v.epss)}` });
   }
   for (const e of exposure) links.push({ source: "a:" + e.inv.id, target: "c:" + e.v.cve_id, color: e.score >= 70 ? C.red : "#3c4a47", w: e.score >= 70 ? 0.5 : 0, particles: e.score >= 70 && !e.status ? 2 : 0 });
 
@@ -206,7 +211,7 @@ function rebuild() {
   for (const v of recent) {
     v._score = 0; v._crit = 1;
     add({ id: "c:" + v.cve_id, kind: "recent", state: "recent", assets: [], internet: false, ref: v, val: 1 + 7 * (v.epss ?? 0), color: C.pur,
-      label: `<b>${v.cve_id}</b> · explotada hace ${Math.round(daysSince(v.date_added))} días<br>${esc(v.vendor)} ${esc(v.product)} (fuera de tu stack)` });
+      label: tr(`<b>${v.cve_id}</b> · explotada hace ${Math.round(daysSince(v.date_added))} días<br>${esc(v.vendor)} ${esc(v.product)} (fuera de tu stack)`, `<b>${v.cve_id}</b> · exploited ${Math.round(daysSince(v.date_added))} days ago<br>${esc(v.vendor)} ${esc(v.product)} (outside your stack)`) });
   }
   // patrones de ataque (CWE) que conectan tu stack con lo que se explota hoy
   const cweCount = new Map();
@@ -214,7 +219,7 @@ function rebuild() {
   for (const [w, k] of cweCount) {
     if (k < 2) continue;
     const as = new Set(); for (const e of exposure) if ((e.v.cwes || []).includes(w)) as.add("a:" + e.inv.id);
-    add({ id: "w:" + w, kind: "cwe", state: "cwe", assets: [...as], ref: w, val: 2 + k / 4, color: C.cwe, label: `<b>${w}</b> · ${CWE[w] || "patrón de ataque"}<br>${k} vulnerabilidades` });
+    add({ id: "w:" + w, kind: "cwe", state: "cwe", assets: [...as], ref: w, val: 2 + k / 4, color: C.cwe, label: `<b>${w}</b> · ${cweName(w) || tr("patrón de ataque", "attack pattern")}<br>${k} ${tr("vulnerabilidades", "vulnerabilities")}` });
   }
   for (const v of [...[...cveBest.values()].map((e) => e.v), ...recent]) for (const w of v.cwes || []) if (keep.has("w:" + w)) links.push({ source: "c:" + v.cve_id, target: "w:" + w, color: "#1f5f57" });
 
@@ -223,14 +228,55 @@ function rebuild() {
   Graph.graphData({ nodes: [...nodeById.values()], links });
   renderQueue(); renderForecast(); renderTicker(); renderFilters(); refreshVis();
   if (window.onRadarData) window.onRadarData();
+  if (window.renderViews) window.renderViews();
   if (selected && nodeById.has(selected.id)) select(nodeById.get(selected.id), false);
-  $("status").textContent = `${vulns.length.toLocaleString()} vulnerabilidades explotadas · ${inventory.length} activos del equipo "${TEAM}" · ${exposure.length} exposiciones` +
-    (lastSync ? ` · sincronizado ${new Date(lastSync.ran_at).toLocaleString("es-MX", { dateStyle: "short", timeStyle: "short" })}` : "");
+  renderStatus();
 }
 
+function renderStatus() {
+  const el = $("status"); delete el.dataset.en; delete el.dataset.es;
+  const n = vulns.length.toLocaleString(LOC());
+  el.textContent = tr(`${n} KEV · ${inventory.length} activos · ${exposure.length} exposiciones`, `${n} KEV · ${inventory.length} assets · ${exposure.length} exposures`);
+  const when = lastSync ? new Date(lastSync.ran_at).toLocaleString(LOC(), { dateStyle: "medium", timeStyle: "short" }) : "—";
+  $("statusPop").innerHTML = tr(
+    `<b>${n}</b> vulnerabilidades con explotación confirmada por CISA (KEV).<br>Equipo <b>${esc(TEAM)}</b>: <b>${inventory.length}</b> activos en el inventario.<br><b>${exposure.length}</b> exposiciones: cruces entre un activo y una vulnerabilidad explotada que le aplica.<br>Última actualización de datos: ${when}.`,
+    `<b>${n}</b> vulnerabilities with exploitation confirmed by CISA (KEV).<br>Team <b>${esc(TEAM)}</b>: <b>${inventory.length}</b> assets in the inventory.<br><b>${exposure.length}</b> exposures: matches between an asset and an exploited vulnerability that applies to it.<br>Last data update: ${when}.`);
+  renderLive();
+}
+let syncing = false;
+function ago(d) {
+  const m = Math.max(0, Math.round((Date.now() - new Date(d)) / 60000));
+  if (m < 1) return tr("hace un momento", "just now");
+  if (m < 60) return tr(`hace ${m} min`, `${m} min ago`);
+  const h = Math.round(m / 60); if (h < 48) return tr(`hace ${h} h`, `${h} h ago`);
+  return tr(`hace ${Math.round(h / 24)} días`, `${Math.round(h / 24)} days ago`);
+}
+function renderLive() {
+  $("live").classList.toggle("busy", syncing);
+  $("liveTxt").textContent = syncing ? tr("Actualizando desde CISA y FIRST…", "Updating from CISA and FIRST…") : tr(`Datos en vivo · ${lastSync ? ago(lastSync.ran_at) : "—"}`, `Live data · ${lastSync ? ago(lastSync.ran_at) : "—"}`);
+  $("sync").disabled = syncing;
+  $("sync").innerHTML = syncing ? "⟳ …" : `⟳ <span class="syncLbl">${tr("Actualizar", "Refresh")}</span>`;
+  $("livePop").innerHTML = tr(
+    `<b>Datos en vivo.</b> El radar usa dos fuentes públicas: <b>CISA KEV</b> (vulnerabilidades que atacantes ya explotan) y <b>FIRST EPSS</b> (probabilidad de explotación en 30 días).<br>Se actualizan solas cada 6 horas. <b>Actualizar</b> las trae en este momento y todo el equipo ve el cambio.`,
+    `<b>Live data.</b> The radar uses two public sources: <b>CISA KEV</b> (vulnerabilities attackers already exploit) and <b>FIRST EPSS</b> (probability of exploitation in 30 days).<br>They refresh on their own every 6 hours. <b>Refresh</b> pulls them right now and the whole team sees the change.`);
+}
+setInterval(() => { if (!syncing) renderLive(); }, 30000);
+
 // ---------- dimensiones intercambiables ----------
-for (const id of ["ax", "ay", "az"]) $(id).innerHTML = Object.entries(DIMS).map(([k, d]) => `<option value="${k}">${d.label}</option>`).join("");
+function renderAxisOptions() {
+  for (const id of ["ax", "ay", "az"]) {
+    const el = $(id), cur = el.value;
+    el.innerHTML = Object.entries(DIMS).map(([k, d]) => `<option value="${k}">${d.label()}</option>`).join("");
+    if (cur) el.value = cur;
+  }
+}
+renderAxisOptions();
 $("ax").value = "epss"; $("ay").value = "recencia"; $("az").value = "prioridad";
+function renderHeaderButtons() {
+  $("axesBar").classList.toggle("on", axesMode && !document.body.classList.contains("opview"));
+  renderLive();
+}
+renderHeaderButtons();
 function applyAxes() {
   const S = 420, fx = DIMS[$("ax").value].f, fy = DIMS[$("ay").value].f, fz = DIMS[$("az").value].f;
   for (const n of nodeById.values()) {
@@ -238,10 +284,10 @@ function applyAxes() {
     else { delete n.fx; delete n.fy; delete n.fz; }
   }
 }
-$("mode").onclick = () => {
-  axesMode = !axesMode;
-  $("mode").textContent = axesMode ? "Ver como red" : "Ver por ejes";
-  $("axsel").classList.toggle("on", axesMode);
+function setAxesMode(on) {
+  if (on === axesMode) { renderHeaderButtons(); return; }
+  axesMode = on;
+  renderHeaderButtons();
   applyAxes(); Graph.d3ReheatSimulation();
   setTimeout(() => Graph.zoomToFit(900, 70, (n) => visible(n)), 700);
 };
@@ -252,8 +298,8 @@ function renderQueue() {
   const seen = new Set(), rows = [];
   for (const e of exposure) { if (e.status === "parchado" || e.status === "aceptado" || seen.has(e.v.cve_id)) continue; seen.add(e.v.cve_id); rows.push(e); if (rows.length >= 8) break; }
   $("queue").innerHTML = rows.map((e) => `<div class="row" data-id="c:${e.v.cve_id}"><i class="dot" style="background:${colorFor(e.score, e.status)}"></i>
-    <div class="grow"><div class="ell"><b>${e.v.cve_id}</b> <span class="mut">${esc(e.inv.asset)}</span></div><div class="ell mut">${esc(e.v.vendor)} ${esc(e.v.product)}${e.status ? " · " + e.status : ""}</div></div>
-    <div class="num">${e.score.toFixed(0)}</div></div>`).join("") || `<div class="mut">Sin exposiciones. Agrega activos abajo.</div>`;
+    <div class="grow"><div class="ell"><b>${e.v.cve_id}</b> <span class="mut">${esc(e.inv.asset)}</span></div><div class="ell mut">${esc(e.v.vendor)} ${esc(e.v.product)}${e.status ? " · " + stLabel(e.status) : ""}</div></div>
+    <div class="num">${e.score.toFixed(0)}</div></div>`).join("") || `<div class="mut">${tr("Sin exposiciones. Agrega activos con el asistente.", "No exposures yet. Add assets with the assistant.")}</div>`;
 }
 function monthKey(d) { const x = new Date(d); return x.getUTCFullYear() * 12 + x.getUTCMonth(); }
 function renderForecast() {
@@ -271,12 +317,12 @@ function renderForecast() {
   }
   rows.sort((a, b) => b.p - a.p);
   vendorFc = rows;
-  $("forecast").innerHTML = rows.map((r) => `<div class="row" data-q="${esc(r.vendor)}"><div class="grow"><div class="ell">${esc(r.vendor)} <span class="mut">· ${r.n} en KEV · última ${r.last ?? "—"}</span></div>
+  $("forecast").innerHTML = rows.map((r) => `<div class="row" data-q="${esc(r.vendor)}"><div class="grow"><div class="ell">${esc(r.vendor)} <span class="mut">· ${r.n} ${tr("en KEV · última", "in KEV · last")} ${r.last ?? "—"}</span></div>
     <div class="bar"><i style="width:${(r.p * 100).toFixed(0)}%"></i></div></div><div class="num">${pct(r.p)}</div></div>`).join("");
 }
 function renderTicker() {
   const last = vulns.slice(0, 10);
-  $("ticker").innerHTML = `<span class="mut">Explotadas recientemente (CISA KEV):</span>` + last.map((v) => `<span data-id="c:${v.cve_id}"><b style="color:${C.neo}">${v.cve_id}</b> <span class="mut">${esc(v.vendor)} ${esc(v.product)} · ${v.date_added}</span></span>`).join("");
+  $("ticker").innerHTML = `<span class="mut">${tr("Explotadas recientemente (CISA KEV):", "Recently exploited (CISA KEV):")}</span>` + last.map((v) => `<span data-id="c:${v.cve_id}"><b style="color:${C.neo}">${v.cve_id}</b> <span class="mut">${esc(v.vendor)} ${esc(v.product)} · ${v.date_added}</span></span>`).join("");
 }
 document.addEventListener("click", (ev) => {
   const r = ev.target.closest("[data-id]"); if (r && nodeById.has(r.dataset.id)) return select(nodeById.get(r.dataset.id), true);
@@ -291,52 +337,57 @@ function fly(n) {
 }
 function select(n, move) {
   selected = n; if (move) fly(n);
+  $("right").classList.add("has");
   const D = $("detail");
   if (n.kind === "asset") {
     const inv = n.ref, ex = exposure.filter((e) => e.inv.id === inv.id);
     const top = ex.slice(0, 5);
+    const crit = [["", "", ""], ["Baja", "Low"], ["Importante", "Important"], ["Crítica", "Critical"]][inv.criticality];
     D.innerHTML = `<div style="font-size:16px;font-weight:600">${esc(inv.asset)}</div><div class="mut">${esc(inv.vendor)} ${esc(inv.product)}</div>
-      <div class="kv"><div>${T("exposicion", "Exposición")}</div><div>${inv.exposure === "internet" ? "Expuesto a internet" : "Red interna"}</div><div>${T("criticidad", "Criticidad")}</div><div>${["", "Baja", "Importante", "Crítica"][inv.criticality]}</div>
-      <div>${T("kev", "KEV que aplican")}</div><div>${ex.length}</div><div>Pendientes</div><div>${ex.filter((e) => !e.status).length}</div></div>
-      <h2>Lo más urgente</h2>${top.map((e) => `<div class="row" data-id="c:${e.v.cve_id}"><i class="dot" style="background:${colorFor(e.score, e.status)}"></i><div class="grow ell">${e.v.cve_id} <span class="mut">${esc(e.v.name || "")}</span></div><div class="num">${e.score.toFixed(0)}</div></div>`).join("")}
-      <div class="acts"><button id="expAsset">${inv.exposure === "internet" ? "Es de red interna" : "Está expuesto a internet"}</button>
-      <select id="critAsset" style="width:auto"><option value="3">Crítico</option><option value="2">Importante</option><option value="1">Bajo</option></select>
-      <button id="focAsset">${F.focus === n.id ? "Ver todo" : "Ver solo este activo"}</button><button id="delAsset">Quitar</button></div>`;
+      <div class="kv"><div>${T("exposicion", tr("Exposición", "Exposure"))}</div><div>${inv.exposure === "internet" ? tr("Expuesto a internet", "Internet-facing") : tr("Red interna", "Internal network")}</div>
+      <div>${T("criticidad", tr("Criticidad", "Criticality"))}</div><div>${tr(crit[0], crit[1])}</div>
+      <div>${T("kev", tr("KEV que aplican", "Matching KEV"))}</div><div>${ex.length}</div><div>${tr("Pendientes", "Pending")}</div><div>${ex.filter((e) => !e.status).length}</div></div>
+      <h2>${tr("Lo más urgente", "Most urgent")}</h2>${top.map((e) => `<div class="row" data-id="c:${e.v.cve_id}"><i class="dot" style="background:${colorFor(e.score, e.status)}"></i><div class="grow ell">${e.v.cve_id} <span class="mut">${esc(e.v.name || "")}</span></div><div class="num">${e.score.toFixed(0)}</div></div>`).join("")}
+      <div class="acts"><button id="expAsset">${inv.exposure === "internet" ? tr("Es de red interna", "It's internal") : tr("Está expuesto a internet", "It's internet-facing")}</button>
+      <select id="critAsset" style="width:auto"><option value="3">${tr("Crítico", "Critical")}</option><option value="2">${tr("Importante", "Important")}</option><option value="1">${tr("Bajo", "Low")}</option></select>
+      <button id="focAsset">${F.focus === n.id ? tr("Ver todo", "Show all") : tr("Ver solo este activo", "Show only this asset")}</button><button id="delAsset">${tr("Quitar", "Remove")}</button></div>`;
     $("critAsset").value = inv.criticality;
-    $("critAsset").onchange = async (e) => { await sb.from("inventory").update({ criticality: +e.target.value }).eq("id", inv.id); toast("Criticidad actualizada"); };
-    $("expAsset").onclick = async () => { await sb.from("inventory").update({ exposure: inv.exposure === "internet" ? "interna" : "internet" }).eq("id", inv.id); toast("Exposición actualizada"); };
+    $("critAsset").onchange = async (e) => { await sb.from("inventory").update({ criticality: +e.target.value }).eq("id", inv.id); toast(tr("Criticidad actualizada", "Criticality updated")); };
+    $("expAsset").onclick = async () => { await sb.from("inventory").update({ exposure: inv.exposure === "internet" ? "interna" : "internet" }).eq("id", inv.id); toast(tr("Exposición actualizada", "Exposure updated")); };
     $("focAsset").onclick = () => { F.focus = F.focus === n.id ? "" : n.id; renderFilters(); refreshVis(); select(n, false); };
-    $("delAsset").onclick = async () => { await sb.from("inventory").delete().eq("id", inv.id); toast("Activo quitado"); };
+    $("delAsset").onclick = async () => { await sb.from("inventory").delete().eq("id", inv.id); toast(tr("Activo quitado", "Asset removed")); };
   } else if (n.kind === "cve" || n.kind === "recent") {
     const v = n.ref, e = n.best;
-    const parts = e ? Object.entries(e.parts).map(([k, x]) => `<div>${k}</div><div class="num">${x.toFixed(1)}<div class="bar"><i style="width:${Math.min(100, x * 2.5)}%"></i></div></div>`).join("") : "";
+    const parts = e ? Object.entries(e.parts).map(([k, x]) => `<div>${PARTS[k] ? PARTS[k][LANG === "en" ? 1 : 0] : k}</div><div class="num">${x.toFixed(1)}<div class="bar"><i style="width:${Math.min(100, x * 2.5)}%"></i></div></div>`).join("") : "";
     const assets = exposure.filter((x) => x.v.cve_id === v.cve_id).map((x) => x.inv.asset);
-    const st = e ? statusOf(v.cve_id, null) || e.status : null;
+    const st = e ? statusOf(v.cve_id) : null, act = actionOf(v.cve_id);
+    const days = Math.round(daysSince(v.date_added));
     D.innerHTML = `<div style="font-size:16px;font-weight:600">${v.cve_id}</div><div class="mut">${esc(v.vendor)} ${esc(v.product)}</div>
       <p>${esc(v.name || "")}</p><p class="mut" style="font-size:12px">${esc(v.description || "")}</p>
-      <div class="kv"><div>${T("epss", "EPSS (30 días)")}</div><div><b>${pct(v.epss)}</b> · percentil ${pct(v.percentile)}</div>
-      <div>${T("kev", "En KEV desde")}</div><div>${v.date_added} (${Math.round(daysSince(v.date_added))} días)</div>
-      <div>${T("vence", "Fecha límite CISA")}</div><div>${v.due_date || "—"}${daysTo(v.due_date) < 0 ? ' <span class="pill" style="color:' + C.red + '">vencida</span>' : ""}</div>
-      <div>${T("ransomware", "Ransomware")}</div><div>${v.ransomware === "Known" ? '<span class="pill" style="color:' + C.red + '">usada en campañas</span>' : "No reportado"}</div>
-      <div>${T("cwe", "Patrón")}</div><div>${(v.cwes || []).map((w) => `${w} ${CWE[w] ? "· " + CWE[w] : ""}`).join("<br>") || "—"}</div>
-      <div>Activos</div><div>${assets.map(esc).join(", ") || '<span class="mut">ninguno de tu stack</span>'}</div>
-      ${st ? `<div>${T("estados", "Estado")}</div><div><span class="pill">${st}</span></div>` : ""}</div>
-      ${e ? `<h2>Por qué tiene ${T("prioridad", "prioridad")} ${e.score.toFixed(0)}</h2><div class="kv">${parts}</div>` : ""}
-      <h2>Acción que pide CISA</h2><div class="mut" style="font-size:12px">${esc(v.required_action || "—")}</div>
+      <div class="kv"><div>${T("epss", tr("EPSS (30 días)", "EPSS (30 days)"))}</div><div><b>${pct(v.epss)}</b> · ${tr("percentil", "percentile")} ${pct(v.percentile)}</div>
+      <div>${T("kev", tr("En KEV desde", "In KEV since"))}</div><div>${v.date_added} (${days} ${tr("días", "days")})</div>
+      <div>${T("vence", tr("Fecha límite CISA", "CISA due date"))}</div><div>${v.due_date || "—"}${daysTo(v.due_date) < 0 ? ' <span class="pill" style="color:' + C.red + '">' + tr("vencida", "overdue") + "</span>" : ""}</div>
+      <div>${T("ransomware", "Ransomware")}</div><div>${v.ransomware === "Known" ? '<span class="pill" style="color:' + C.red + '">' + tr("usada en campañas", "used in campaigns") + "</span>" : tr("No reportado", "Not reported")}</div>
+      <div>${T("cwe", tr("Patrón", "Pattern"))}</div><div>${(v.cwes || []).map((w) => `${w} ${cweName(w) ? "· " + cweName(w) : ""}`).join("<br>") || "—"}</div>
+      <div>${tr("Activos", "Assets")}</div><div>${assets.map(esc).join(", ") || `<span class="mut">${tr("ninguno de tu stack", "none in your stack")}</span>`}</div>
+      ${st ? `<div>${T("estados", tr("Estado", "Status"))}</div><div><span class="pill">${stLabel(st)}</span>${st === "programado" && act?.window_at ? ` 🗓 ${act.window_at}` : ""}<div class="mut" style="font-size:11px">${esc(act?.actor || "")}${act?.note ? ` · “${esc(act.note)}”` : ""}</div></div>` : ""}</div>
+      ${e ? `<h2>${tr("Por qué tiene", "Why its")} ${T("prioridad", tr("prioridad", "priority"))} ${tr("de", "is")} ${e.score.toFixed(0)}</h2><div class="kv">${parts}</div>` : ""}
+      <h2>${tr("Acción que pide CISA", "Action required by CISA")}</h2><div class="mut" style="font-size:12px">${esc(v.required_action || "—")}</div>
       ${e ? `<div class="acts"><input type="date" id="win" style="width:auto" value="${new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10)}">
-      <button class="pri" data-act="programado">Programar ventana</button><button data-act="parchado">Marcar parchado</button><button data-act="aceptado">Aceptar riesgo</button></div>` : ""}`;
+      <button class="pri" data-act="programado">${tr("Programar ventana", "Schedule window")}</button><button data-act="parchado">${tr("Marcar parchado", "Mark patched")}</button><button data-act="aceptado">${tr("Aceptar riesgo", "Accept risk")}</button></div>` : ""}`;
     D.querySelectorAll("[data-act]").forEach((b) => (b.onclick = async () => {
-      const { error } = await sb.from("patch_actions").insert({ team: TEAM, cve_id: v.cve_id, status: b.dataset.act, window_at: b.dataset.act === "programado" ? $("win").value : null });
-      toast(error ? "No se pudo guardar: " + error.message : `${v.cve_id}: ${b.dataset.act} (lo ve todo el equipo)`);
+      const { error } = await sb.from("patch_actions").insert({ team: TEAM, cve_id: v.cve_id, status: b.dataset.act, window_at: b.dataset.act === "programado" ? $("win").value : null, actor: window.USER_NAME || tr("Invitado", "Guest") });
+      toast(error ? tr("No se pudo guardar: ", "Could not save: ") + error.message : `${v.cve_id}: ${stLabel(b.dataset.act)} ${tr("(lo ve todo el equipo)", "(the whole team sees it)")}`);
     }));
   } else if (n.kind === "cwe") {
     const w = n.ref, inStack = exposure.filter((e) => (e.v.cwes || []).includes(w));
     const recent = vulns.filter((v) => daysSince(v.date_added) <= 30 && (v.cwes || []).includes(w));
-    D.innerHTML = `<div style="font-size:16px;font-weight:600">${w}</div><div class="mut">${CWE[w] || "Patrón de ataque"}</div>
-      <div class="kv"><div>En tu stack</div><div>${new Set(inStack.map((e) => e.v.cve_id)).size} vulnerabilidades</div><div>Explotadas en 30 días</div><div>${recent.length} (todo KEV)</div></div>
-      <div class="why">Si este patrón se está explotando hoy fuera de tu stack, es una señal temprana para revisar tus activos con la misma debilidad.</div>`;
+    D.innerHTML = `<div style="font-size:16px;font-weight:600">${w}</div><div class="mut">${cweName(w) || tr("Patrón de ataque", "Attack pattern")}</div>
+      <div class="kv"><div>${tr("En tu stack", "In your stack")}</div><div>${new Set(inStack.map((e) => e.v.cve_id)).size} ${tr("vulnerabilidades", "vulnerabilities")}</div><div>${tr("Explotadas en 30 días", "Exploited in 30 days")}</div><div>${recent.length} ${tr("(todo KEV)", "(all of KEV)")}</div></div>
+      <div class="why">${tr("Si este patrón se está explotando hoy fuera de tu stack, es una señal temprana para revisar tus activos con la misma debilidad.", "If this pattern is being exploited today outside your stack, it's an early signal to review your assets with the same weakness.")}</div>`;
   }
 }
+$("closeDetail").onclick = () => $("right").classList.remove("has");
 function showCveOnly(v) { select({ kind: "recent", ref: v, id: "x" }, false); }
 
 function search() {
@@ -344,21 +395,21 @@ function search() {
   const hits = [...nodeById.values()].filter((n) => norm(n.label.replace(/<[^>]+>/g, " ")).includes(q) || (q === "ransomware" && n.ref?.ransomware === "Known"));
   for (const n of nodeById.values()) { n._dim = hits.length > 0 && !hits.includes(n); paint(n); }
   if (hits[0]) select(hits.sort((a, b) => (b.ref?._score ?? 0) - (a.ref?._score ?? 0))[0], true);
-  toast(`${hits.length} coincidencias`);
+  toast(`${hits.length} ${tr("coincidencias", "matches")}`);
 }
 $("q").addEventListener("keydown", (e) => { if (e.key === "Enter") search(); });
 $("q").addEventListener("input", () => { if (!$("q").value) for (const n of nodeById.values()) { n._dim = false; paint(n); } });
 
 // ---------- barra de filtros ----------
-const KIND_LABEL = { asset: ["Activos", C.asset], alta: ["Alta", C.red], media: ["Media", C.amb], baja: ["Baja", C.low], programado: ["Programado", C.blu], parchado: ["Parchado", C.grn], recent: ["Explotada fuera de tu stack", C.pur], cwe: ["Patrones CWE", C.cwe] };
+const KIND_LABEL = { asset: [["Activos", "Assets"], C.asset], alta: [["Alta", "High"], C.red], media: [["Media", "Medium"], C.amb], baja: [["Baja", "Low"], C.low], programado: [["Programado", "Scheduled"], C.blu], parchado: [["Parchado", "Patched"], C.grn], recent: [["Explotada fuera de tu stack", "Exploited outside your stack"], C.pur], cwe: [["Patrones CWE", "CWE patterns"], C.cwe] };
 function renderFilters() {
   const cnt = {}; for (const n of nodeById.values()) { const k = n.state === "aceptado" ? "parchado" : n.state; cnt[k] = (cnt[k] || 0) + 1; }
   const focusName = F.focus && nodeById.get(F.focus)?.ref.asset;
-  $("filters").innerHTML = Object.entries(KIND_LABEL).map(([k, [lab, col]]) => `<span class="chip ${F.kinds[k] ? "" : "off"}" data-kind="${k}"><i class="dot" style="background:${col};color:${col}"></i>${lab} <span class="mut num">${cnt[k] || 0}</span></span>`).join("") +
-    `<span class="chip ${F.internet ? "on" : ""}" data-flag="internet">Solo expuesto a internet</span><span class="chip ${F.ransom ? "on" : ""}" data-flag="ransom">Solo ransomware</span>` +
+  $("filters").innerHTML = Object.entries(KIND_LABEL).map(([k, [lab, col]]) => `<span class="chip ${F.kinds[k] ? "" : "off"}" data-kind="${k}"><i class="dot" style="background:${col};color:${col}"></i>${lab[LANG === "en" ? 1 : 0]} <span class="mut num">${cnt[k] || 0}</span></span>`).join("") +
+    `<span class="chip ${F.internet ? "on" : ""}" data-flag="internet">${tr("Solo expuesto a internet", "Internet-facing only")}</span><span class="chip ${F.ransom ? "on" : ""}" data-flag="ransom">${tr("Solo ransomware", "Ransomware only")}</span>` +
     `<span class="chip range">EPSS ≥ <input type="range" id="fEpss" min="0" max="0.9" step="0.05" value="${F.epss}"><b class="num" id="fEpssV">${Math.round(F.epss * 100)}%</b></span>` +
-    (focusName ? `<span class="chip on" data-flag="focus">Solo ${esc(focusName)} ✕</span>` : "") +
-    `<span class="chip" data-flag="reset">Limpiar</span>`;
+    (focusName ? `<span class="chip on" data-flag="focus">${tr("Solo", "Only")} ${esc(focusName)} ✕</span>` : "") +
+    `<span class="chip" data-flag="reset">${tr("Limpiar", "Reset")}</span>`;
   $("fEpss").oninput = (e) => { F.epss = +e.target.value; $("fEpssV").textContent = Math.round(F.epss * 100) + "%"; refreshVis(); };
 }
 $("filters").addEventListener("click", (ev) => {
@@ -381,19 +432,19 @@ document.querySelectorAll("#left .tab").forEach((t) => (t.onclick = () => {
 
 // ---------- sincronización en vivo ----------
 $("sync").onclick = async () => {
-  $("sync").disabled = true; $("sync").textContent = "Sincronizando…";
+  syncing = true; renderLive();
   try {
     const { data, error } = await sb.functions.invoke("sync-kev", { method: "POST" });
     if (error) throw error;
-    toast(`KEV ${data.catalogo}: ${data.kev_total} vulnerabilidades, ${data.nuevos} nuevas · EPSS ${data.epss}`, 4000);
-  } catch (e) { toast("Error al sincronizar: " + e.message); }
-  $("sync").disabled = false; $("sync").textContent = "Sincronizar CISA + FIRST";
+    toast(tr(`KEV ${data.catalogo}: ${data.kev_total} vulnerabilidades, ${data.nuevos} nuevas · EPSS ${data.epss}`, `KEV ${data.catalogo}: ${data.kev_total} vulnerabilities, ${data.nuevos} new · EPSS ${data.epss}`), 4000);
+  } catch (e) { toast(tr("Error al sincronizar: ", "Sync error: ") + e.message); }
+  syncing = false; await loadSync(); renderLive();
 };
 
 sb.channel("radar-" + TEAM)
   .on("postgres_changes", { event: "*", schema: "public", table: "inventory", filter: `team=eq.${TEAM}` }, async () => { await loadInventory(); rebuild(); })
   .on("postgres_changes", { event: "*", schema: "public", table: "patch_actions", filter: `team=eq.${TEAM}` }, async () => { await loadActions(); rebuild(); })
-  .on("postgres_changes", { event: "INSERT", schema: "public", table: "sync_runs" }, async () => { await Promise.all([loadVulns(), loadSync()]); rebuild(); runLSTM(); toast("Catálogo KEV + EPSS actualizado en vivo"); })
+  .on("postgres_changes", { event: "INSERT", schema: "public", table: "sync_runs" }, async () => { await Promise.all([loadVulns(), loadSync()]); rebuild(); runLSTM(); toast(tr("Catálogo KEV + EPSS actualizado en vivo", "KEV + EPSS catalog updated live")); })
   .subscribe();
 
 // ---------- red neuronal LSTM: carga mensual de vulnerabilidades explotadas ----------
@@ -414,7 +465,7 @@ async function runLSTM() {
   model.add(tf.layers.dense({ units: 1 }));
   model.compile({ optimizer: tf.train.adam(0.01), loss: "meanSquaredError" });
   const xs = tf.tensor3d(X), ys = tf.tensor2d(Y);
-  await model.fit(xs, ys, { epochs: 90, verbose: 0, callbacks: { onEpochEnd: (ep, l) => { if (ep % 15 === 0) box.textContent = `Entrenando LSTM en tu navegador… época ${ep}/90 · pérdida ${l.loss.toFixed(4)}`; } } });
+  await model.fit(xs, ys, { epochs: 90, verbose: 0, callbacks: { onEpochEnd: (ep, l) => { if (ep % 15 === 0) { delete box.dataset.en; delete box.dataset.es; box.textContent = tr(`Entrenando LSTM en tu navegador… época ${ep}/90 · pérdida ${l.loss.toFixed(4)}`, `Training the LSTM in your browser… epoch ${ep}/90 · loss ${l.loss.toFixed(4)}`); } } } });
   xs.dispose(); ys.dispose();
   const predAt = (i) => { const { x, m } = win(i); return tf.tidy(() => model.predict(tf.tensor3d([x])).dataSync()[0]) * m; };
   const test = [];
@@ -424,15 +475,23 @@ async function runLSTM() {
   const n = counts.length;
   const fc = { lstm: predAt(n), naive: counts[n - 1], prom3: (counts[n - 1] + counts[n - 2] + counts[n - 3]) / 3 };
   const best = Object.keys(errs).sort((a, b) => errs[a] - errs[b])[0];
-  const names = { lstm: "LSTM", naive: "igual que el mes pasado", prom3: "promedio de 3 meses" };
   const next = fc[best];
-  FC = { next, share: 0, best: names[best], errs, lstm: fc.lstm };
   const share = mine.slice(-12).reduce((a, b) => a + b, 0) / Math.max(1, counts.slice(-12).reduce((a, b) => a + b, 0));
-  FC.share = share; FC.mes = new Date(Math.floor((end + 1) / 12), (end + 1) % 12, 1).toLocaleDateString("es-MX", { month: "long", year: "numeric" });
-  drawSpark(counts, test, fc.lstm);
-  const k = end + 1, mesSig = new Date(Math.floor(k / 12), k % 12, 1).toLocaleDateString("es-MX", { month: "long", year: "numeric" });
-  box.innerHTML = `Pronóstico para <b>${mesSig}</b> (modelo con menor error: <b>${names[best]}</b>): <b style="color:${C.neo}">${next.toFixed(0)}</b> nuevas vulnerabilidades explotadas en KEV; con la proporción de tu stack en 12 meses (${pct(share)}), <b style="color:${C.neo}">≈ ${(next * share).toFixed(1)}</b> te tocarían a ti.<br>
-    Error medio en los últimos ${H} meses (vulnerabilidades/mes): LSTM <b>${errs.lstm.toFixed(1)}</b> · igual que el mes pasado <b>${errs.naive.toFixed(1)}</b> · promedio 3 meses <b>${errs.prom3.toFixed(1)}</b>. LSTM sola: ${fc.lstm.toFixed(0)}.`;
+  FC = { next, share, bestKey: best, errs, lstm: fc.lstm, month: end + 1, H, counts, test };
+  renderLSTM();
+}
+const MODEL_NAME = { lstm: ["LSTM", "LSTM"], naive: ["igual que el mes pasado", "same as last month"], prom3: ["promedio de 3 meses", "3-month average"] };
+function renderLSTM() {
+  if (!FC) return;
+  const box = $("lstm"); delete box.dataset.en; delete box.dataset.es;
+  const nm = (k) => MODEL_NAME[k][LANG === "en" ? 1 : 0];
+  FC.best = nm(FC.bestKey);
+  FC.mes = new Date(Math.floor(FC.month / 12), FC.month % 12, 1).toLocaleDateString(LOC(), { month: "long", year: "numeric" });
+  drawSpark(FC.counts, FC.test, FC.lstm);
+  const e = FC.errs;
+  box.innerHTML = tr(
+    `Pronóstico para <b>${FC.mes}</b> (modelo con menor error: <b>${FC.best}</b>): <b style="color:${C.neo}">${FC.next.toFixed(0)}</b> nuevas vulnerabilidades explotadas en KEV; con la proporción de tu stack en 12 meses (${pct(FC.share)}), <b style="color:${C.neo}">≈ ${(FC.next * FC.share).toFixed(1)}</b> te tocarían a ti.<br>Error medio en los últimos ${FC.H} meses (vulnerabilidades/mes): LSTM <b>${e.lstm.toFixed(1)}</b> · igual que el mes pasado <b>${e.naive.toFixed(1)}</b> · promedio 3 meses <b>${e.prom3.toFixed(1)}</b>. LSTM sola: ${FC.lstm.toFixed(0)}.`,
+    `Forecast for <b>${FC.mes}</b> (lowest-error model: <b>${FC.best}</b>): <b style="color:${C.neo}">${FC.next.toFixed(0)}</b> new exploited vulnerabilities in KEV; with your stack's share over 12 months (${pct(FC.share)}), <b style="color:${C.neo}">≈ ${(FC.next * FC.share).toFixed(1)}</b> would hit you.<br>Mean error over the last ${FC.H} months (vulnerabilities/month): LSTM <b>${e.lstm.toFixed(1)}</b> · same as last month <b>${e.naive.toFixed(1)}</b> · 3-month average <b>${e.prom3.toFixed(1)}</b>. LSTM alone: ${FC.lstm.toFixed(0)}.`);
 }
 function drawSpark(counts, test, next) {
   const cv = $("spark"), g = cv.getContext("2d"), Wd = cv.width, Ht = cv.height, n = counts.length + 1, mx = Math.max(...counts, next) * 1.1;
@@ -442,7 +501,7 @@ function drawSpark(counts, test, next) {
   g.lineWidth = 3; g.strokeStyle = "#9aa3a1"; g.beginPath(); counts.forEach((c, i) => (i ? g.lineTo(X(i), Y(c)) : g.moveTo(X(i), Y(c)))); g.stroke();
   g.strokeStyle = C.grn; g.setLineDash([6, 5]); g.beginPath(); test.forEach((t, k) => (k ? g.lineTo(X(t.i), Y(t.lstm)) : g.moveTo(X(t.i), Y(t.lstm)))); g.lineTo(X(n - 1), Y(next)); g.stroke(); g.setLineDash([]);
   g.fillStyle = C.neo; g.shadowColor = C.neo; g.shadowBlur = 12; g.beginPath(); g.arc(X(n - 1), Y(next), 6, 0, 7); g.fill(); g.shadowBlur = 0;
-  g.fillStyle = "#8f9795"; g.font = "20px Inter,system-ui"; g.fillText("ene-2023", 8, Ht - 0); g.fillText("próximo mes", Wd - 130, Ht - 0);
+  g.fillStyle = "#8f9795"; g.font = "20px Inter,system-ui"; g.fillText(tr("ene-2023", "Jan 2023"), 8, Ht - 0); const lab = tr("próximo mes", "next month"); g.fillText(lab, Wd - g.measureText(lab).width - 8, Ht - 0);
 }
 
 // ---------- arranque ----------
@@ -452,5 +511,11 @@ function drawSpark(counts, test, next) {
     rebuild();
     setTimeout(() => Graph.zoomToFit(800, 60), 2500);
     runLSTM();
-  } catch (e) { $("status").textContent = "Error al cargar: " + e.message; }
+  } catch (e) { $("status").textContent = tr("Error al cargar: ", "Loading error: ") + e.message; }
 })();
+
+// al cambiar de idioma: volver a pintar textos sin rehacer la red ni perder la selección
+langHooks.push(() => {
+  renderAxisOptions(); for (const id of ["ax", "ay", "az"]) $(id).dispatchEvent(new Event("change"));
+  renderHeaderButtons(); rebuild(); renderLSTM();
+});
