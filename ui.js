@@ -35,6 +35,7 @@ function enhanceSelect(sel) {
   list.addEventListener("mousemove", (e) => { const o = e.target.closest(".dd-opt"); if (o) { active = +o.dataset.i; paint(); } });
   list.addEventListener("click", (e) => { e.stopPropagation(); const o = e.target.closest(".dd-opt"); if (o) choose(+o.dataset.i); });
   sel.addEventListener("change", sync);
+  sel._sync = sync;
   sync();
 }
 document.addEventListener("click", closeDropdowns);
@@ -43,3 +44,5 @@ document.addEventListener("scroll", (e) => { if (!e.target.closest?.(".dd-list")
 document.querySelectorAll("select").forEach(enhanceSelect);
 // los paneles se vuelven a pintar (detalle, filtros): mejorar cualquier <select> nuevo
 new MutationObserver(() => document.querySelectorAll("select:not(.dd-native)").forEach(enhanceSelect)).observe(document.body, { childList: true, subtree: true });
+// al cambiar de idioma: cerrar listas abiertas y volver a leer el texto de cada opción elegida
+langHooks.push(() => { closeDropdowns(); document.querySelectorAll("select.dd-native").forEach((s) => s._sync && s._sync()); });

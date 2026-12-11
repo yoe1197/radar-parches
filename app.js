@@ -1,8 +1,9 @@
 // Radar de parches: KEV (CISA) + EPSS (FIRST) sobre el inventario del equipo, en una red 3D.
 const SUPABASE_URL = "https://izvbgppeceoafcgeuywx.supabase.co";
 const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml6dmJncHBlY2VvYWZjZ2V1eXd4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5NDc5MTcsImV4cCI6MjExMjUyMzkxN30.qTbqIiOa-O4oWr3K9U0WE7whF2cN-4Xu0I0LNiN3RSM"; // llave pública (anon); la seguridad la ponen las políticas RLS
-const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-const TEAM = new URLSearchParams(location.search).get("equipo") || new URLSearchParams(location.search).get("team") || "demo";
+const sb = window.sbClient || supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+// equipo: el de la dirección (?equipo=), si no el de la cuenta, si no el de ejemplo
+const TEAM = new URLSearchParams(location.search).get("equipo") || new URLSearchParams(location.search).get("team") || window.USER_TEAM || "demo";
 
 const C = { red: "#ff2d6f", amb: "#ffb547", low: "#7c8a89", blu: "#22d3ee", grn: "#00ff9c", pur: "#b388ff", asset: "#e8fff6", cwe: "#5eead4", neo: "#00ff9c", acc: "#4b5563" };
 const CWE = {
@@ -211,7 +212,7 @@ function rebuild() {
   for (const v of recent) {
     v._score = 0; v._crit = 1;
     add({ id: "c:" + v.cve_id, kind: "recent", state: "recent", assets: [], internet: false, ref: v, val: 1 + 7 * (v.epss ?? 0), color: C.pur,
-      label: tr(`<b>${v.cve_id}</b> · explotada hace ${Math.round(daysSince(v.date_added))} días<br>${esc(v.vendor)} ${esc(v.product)} (fuera de tu stack)`, `<b>${v.cve_id}</b> · exploited ${Math.round(daysSince(v.date_added))} days ago<br>${esc(v.vendor)} ${esc(v.product)} (outside your stack)`) });
+      label: `<b>${v.cve_id}</b> · ${haceDias(Math.round(daysSince(v.date_added)))}<br>${esc(v.vendor)} ${esc(v.product)} ${tr("(fuera de tu stack)", "(outside your stack)")}` });
   }
   // patrones de ataque (CWE) que conectan tu stack con lo que se explota hoy
   const cweCount = new Map();
@@ -335,10 +336,14 @@ function fly(n) {
   const d = 90, r = 1 + d / Math.hypot(n.x || 1, n.y || 1, n.z || 1);
   Graph.cameraPosition({ x: n.x * r, y: n.y * r, z: n.z * r }, n, 900);
 }
+// plurales y nombres que dependen del idioma actual
+const nDias = (d) => `${d} ${d === 1 ? tr("día", "day") : tr("días", "days")}`;
+const haceDias = (d) => (d <= 0 ? tr("explotada hoy", "exploited today") : tr(`explotada hace ${nDias(d)}`, `exploited ${nDias(d)} ago`));
+const actorLabel = (a) => (/^(invitado|guest)$/i.test(a || "") ? tr("Invitado", "Guest") : a || "");
 function select(n, move) {
   selected = n; if (move) fly(n);
   $("right").classList.add("has");
-  const D = $("detail");
+  const D = $("detail"); delete D.dataset.en; delete D.dataset.es; // ya no es el texto fijo: que el cambio de idioma no lo borre
   if (n.kind === "asset") {
     const inv = n.ref, ex = exposure.filter((e) => e.inv.id === inv.id);
     const top = ex.slice(0, 5);
@@ -349,7 +354,7 @@ function select(n, move) {
       <div>${T("kev", tr("KEV que aplican", "Matching KEV"))}</div><div>${ex.length}</div><div>${tr("Pendientes", "Pending")}</div><div>${ex.filter((e) => !e.status).length}</div></div>
       <h2>${tr("Lo más urgente", "Most urgent")}</h2>${top.map((e) => `<div class="row" data-id="c:${e.v.cve_id}"><i class="dot" style="background:${colorFor(e.score, e.status)}"></i><div class="grow ell">${e.v.cve_id} <span class="mut">${esc(e.v.name || "")}</span></div><div class="num">${e.score.toFixed(0)}</div></div>`).join("")}
       <div class="acts"><button id="expAsset">${inv.exposure === "internet" ? tr("Es de red interna", "It's internal") : tr("Está expuesto a internet", "It's internet-facing")}</button>
-      <select id="critAsset" style="width:auto"><option value="3">${tr("Crítico", "Critical")}</option><option value="2">${tr("Importante", "Important")}</option><option value="1">${tr("Bajo", "Low")}</option></select>
+      <select id="critAsset" style="width:auto"><option value="3">${tr("Crítica", "Critical")}</option><option value="2">${tr("Importante", "Important")}</option><option value="1">${tr("Baja", "Low")}</option></select>
       <button id="focAsset">${F.focus === n.id ? tr("Ver todo", "Show all") : tr("Ver solo este activo", "Show only this asset")}</button><button id="delAsset">${tr("Quitar", "Remove")}</button></div>`;
     $("critAsset").value = inv.criticality;
     $("critAsset").onchange = async (e) => { await sb.from("inventory").update({ criticality: +e.target.value }).eq("id", inv.id); toast(tr("Criticidad actualizada", "Criticality updated")); };
@@ -365,12 +370,12 @@ function select(n, move) {
     D.innerHTML = `<div style="font-size:16px;font-weight:600">${v.cve_id}</div><div class="mut">${esc(v.vendor)} ${esc(v.product)}</div>
       <p>${esc(v.name || "")}</p><p class="mut" style="font-size:12px">${esc(v.description || "")}</p>
       <div class="kv"><div>${T("epss", tr("EPSS (30 días)", "EPSS (30 days)"))}</div><div><b>${pct(v.epss)}</b> · ${tr("percentil", "percentile")} ${pct(v.percentile)}</div>
-      <div>${T("kev", tr("En KEV desde", "In KEV since"))}</div><div>${v.date_added} (${days} ${tr("días", "days")})</div>
+      <div>${T("kev", tr("En KEV desde", "In KEV since"))}</div><div>${v.date_added} (${nDias(days)})</div>
       <div>${T("vence", tr("Fecha límite CISA", "CISA due date"))}</div><div>${v.due_date || "—"}${daysTo(v.due_date) < 0 ? ' <span class="pill" style="color:' + C.red + '">' + tr("vencida", "overdue") + "</span>" : ""}</div>
       <div>${T("ransomware", "Ransomware")}</div><div>${v.ransomware === "Known" ? '<span class="pill" style="color:' + C.red + '">' + tr("usada en campañas", "used in campaigns") + "</span>" : tr("No reportado", "Not reported")}</div>
       <div>${T("cwe", tr("Patrón", "Pattern"))}</div><div>${(v.cwes || []).map((w) => `${w} ${cweName(w) ? "· " + cweName(w) : ""}`).join("<br>") || "—"}</div>
       <div>${tr("Activos", "Assets")}</div><div>${assets.map(esc).join(", ") || `<span class="mut">${tr("ninguno de tu stack", "none in your stack")}</span>`}</div>
-      ${st ? `<div>${T("estados", tr("Estado", "Status"))}</div><div><span class="pill">${stLabel(st)}</span>${st === "programado" && act?.window_at ? ` 🗓 ${act.window_at}` : ""}<div class="mut" style="font-size:11px">${esc(act?.actor || "")}${act?.note ? ` · “${esc(act.note)}”` : ""}</div></div>` : ""}</div>
+      ${st ? `<div>${T("estados", tr("Estado", "Status"))}</div><div><span class="pill">${stLabel(st)}</span>${st === "programado" && act?.window_at ? ` 🗓 ${act.window_at}` : ""}<div class="mut" style="font-size:11px">${esc(actorLabel(act?.actor))}${act?.note ? ` · “${esc(act.note)}”` : ""}</div></div>` : ""}</div>
       ${e ? `<h2>${tr("Por qué tiene", "Why its")} ${T("prioridad", tr("prioridad", "priority"))} ${tr("de", "is")} ${e.score.toFixed(0)}</h2><div class="kv">${parts}</div>` : ""}
       <h2>${tr("Acción que pide CISA", "Action required by CISA")}</h2><div class="mut" style="font-size:12px">${esc(v.required_action || "—")}</div>
       ${e ? `<div class="acts"><input type="date" id="win" style="width:auto" value="${new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10)}">
@@ -395,7 +400,7 @@ function search() {
   const hits = [...nodeById.values()].filter((n) => norm(n.label.replace(/<[^>]+>/g, " ")).includes(q) || (q === "ransomware" && n.ref?.ransomware === "Known"));
   for (const n of nodeById.values()) { n._dim = hits.length > 0 && !hits.includes(n); paint(n); }
   if (hits[0]) select(hits.sort((a, b) => (b.ref?._score ?? 0) - (a.ref?._score ?? 0))[0], true);
-  toast(`${hits.length} ${tr("coincidencias", "matches")}`);
+  toast(`${hits.length} ${hits.length === 1 ? tr("coincidencia", "match") : tr("coincidencias", "matches")}`);
 }
 $("q").addEventListener("keydown", (e) => { if (e.key === "Enter") search(); });
 $("q").addEventListener("input", () => { if (!$("q").value) for (const n of nodeById.values()) { n._dim = false; paint(n); } });
@@ -448,6 +453,12 @@ sb.channel("radar-" + TEAM)
   .subscribe();
 
 // ---------- red neuronal LSTM: carga mensual de vulnerabilidades explotadas ----------
+let lstmProg = null; // avance del entrenamiento, para volver a escribirlo si cambian de idioma
+function renderLSTMProg() {
+  if (FC || !lstmProg) return;
+  const box = $("lstm"); delete box.dataset.en; delete box.dataset.es;
+  box.textContent = tr(`Entrenando LSTM en tu navegador… época ${lstmProg.ep}/90 · pérdida ${lstmProg.loss.toFixed(4)}`, `Training the LSTM in your browser… epoch ${lstmProg.ep}/90 · loss ${lstmProg.loss.toFixed(4)}`);
+}
 async function runLSTM() {
   const box = $("lstm");
   if (!window.tf) { setTimeout(runLSTM, 400); return; }
@@ -465,7 +476,7 @@ async function runLSTM() {
   model.add(tf.layers.dense({ units: 1 }));
   model.compile({ optimizer: tf.train.adam(0.01), loss: "meanSquaredError" });
   const xs = tf.tensor3d(X), ys = tf.tensor2d(Y);
-  await model.fit(xs, ys, { epochs: 90, verbose: 0, callbacks: { onEpochEnd: (ep, l) => { if (ep % 15 === 0) { delete box.dataset.en; delete box.dataset.es; box.textContent = tr(`Entrenando LSTM en tu navegador… época ${ep}/90 · pérdida ${l.loss.toFixed(4)}`, `Training the LSTM in your browser… epoch ${ep}/90 · loss ${l.loss.toFixed(4)}`); } } } });
+  await model.fit(xs, ys, { epochs: 90, verbose: 0, callbacks: { onEpochEnd: (ep, l) => { if (ep % 15 === 0) { lstmProg = { ep, loss: l.loss }; renderLSTMProg(); } } } });
   xs.dispose(); ys.dispose();
   const predAt = (i) => { const { x, m } = win(i); return tf.tidy(() => model.predict(tf.tensor3d([x])).dataSync()[0]) * m; };
   const test = [];
@@ -506,6 +517,7 @@ function drawSpark(counts, test, next) {
 
 // ---------- arranque ----------
 (async () => {
+  if (window.AUTH_BLOCK) return;
   try {
     await Promise.all([loadVulns(), loadInventory(), loadActions(), loadSync()]);
     rebuild();
@@ -517,5 +529,6 @@ function drawSpark(counts, test, next) {
 // al cambiar de idioma: volver a pintar textos sin rehacer la red ni perder la selección
 langHooks.push(() => {
   renderAxisOptions(); for (const id of ["ax", "ay", "az"]) $(id).dispatchEvent(new Event("change"));
-  renderHeaderButtons(); rebuild(); renderLSTM();
+  renderHeaderButtons(); rebuild(); renderLSTM(); renderLSTMProg();
+  if (selected && !nodeById.has(selected.id)) select(selected, false); // detalle abierto desde fuera de la red
 });

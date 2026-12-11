@@ -89,7 +89,7 @@ const GLOSS = [
   { key: "ransomware", re: /ransom/, term: ["Uso en ransomware", "Ransomware use"],
     que: ["CISA reporta que la vulnerabilidad se ha usado en campañas de secuestro de datos.", "CISA reports the vulnerability has been used in ransomware campaigns."],
     op: ["Súbele prioridad: el impacto típico es información cifrada y operación detenida.", "Raise its priority: the typical impact is encrypted data and halted operations."] },
-  { key: "vence", re: /fecha limite|vence|vencid|due date|overdue|deadline/, term: ["Fecha límite CISA", "CISA due date"],
+  { key: "vence", re: /fecha limite|\bvence\b|due date|deadline/, term: ["Fecha límite CISA", "CISA due date"],
     que: ["Plazo que CISA da a las agencias federales de EE. UU. para corregir cada vulnerabilidad de KEV.", "The deadline CISA gives US federal agencies to fix each KEV vulnerability."],
     op: ["Úsala como referencia de buena práctica: si ya pasó y sigue pendiente, el equipo va atrasado respecto al estándar.", "Use it as a best-practice reference: if it has passed and it's still pending, the team is behind the standard."] },
   { key: "prioridad", re: /prioridad|priority|calificacion|score|ranking|ranked/, term: ["Prioridad (0 a 100)", "Priority (0 to 100)"],
@@ -104,6 +104,18 @@ const GLOSS = [
   { key: "recent", re: /fuera de (tu|mi) stack|outside (your|my) stack|morad|purple|violet/, term: ["Explotada fuera de tu stack", "Exploited outside your stack"],
     que: ["Vulnerabilidades que CISA agregó en los últimos 30 días y que no tocan tu inventario.", "Vulnerabilities CISA added in the last 30 days that don't touch your inventory."],
     op: ["Es el contexto de lo que se ataca hoy. Si comparten patrón con tus activos, revísalos.", "It's the context of what's being attacked today. If they share a pattern with your assets, review them."] },
+  { key: "aceptado", re: /riesgo aceptado|aceptar (el )?riesgo|accepted risk|risk accepted|accept (the )?risk/, term: ["Riesgo aceptado", "Risk accepted"],
+    que: ["Decisión consciente de no parchar por ahora: no aplica, otro control lo mitiga o el sistema se va a retirar.", "A deliberate decision not to patch for now: it doesn't apply, another control mitigates it, or the system is being retired."],
+    op: ["Sale de la fila de pendientes, pero queda registrado quién lo decidió.", "It leaves the pending queue, but who decided it stays on record."] },
+  { key: "tablero", re: /tablero|kanban|\bboard\b/, term: ["Tablero del equipo", "Team board"],
+    que: ["Una tarjeta por vulnerabilidad de tu inventario, en cuatro columnas: Pendiente, Programado, Parchado y Riesgo aceptado.", "One card per vulnerability in your inventory, in four columns: Pending, Scheduled, Patched and Risk accepted."],
+    op: ["Arrastra la tarjeta a su columna; en Programado eliges la fecha. Todo el equipo ve quién la movió.", "Drag the card to its column; in Scheduled you pick the date. The whole team sees who moved it."] },
+  { key: "ventana", re: /ventana|calendario|maintenance window|\bwindow\b|calendar/, term: ["Ventana de mantenimiento y Calendario", "Maintenance window and Calendar"],
+    que: ["La ventana es la fecha acordada para aplicar un parche, normalmente fuera de horario. El Calendario las muestra junto con las fechas límite de CISA.", "A window is the agreed date to apply a patch, usually off-hours. The Calendar shows them next to the CISA due dates."],
+    op: ["Programa desde el Tablero o el detalle; para reprogramar, arrastra la ventana a otro día.", "Schedule from the Board or the details; to reschedule, drag the window to another day."] },
+  { key: "cuenta", re: /invitado|\bguest\b|cuenta|account|sesion|login|sign in/, term: ["Cuenta o invitado", "Account or guest"],
+    que: ["Con cuenta, el radar recuerda tu equipo y el inventario que describes. Como invitado ves el equipo de ejemplo.", "With an account, the radar keeps your team and the inventory you describe. As a guest you see the sample team."],
+    op: ["Lo que se agrega o programa se guarda por equipo y lo ven todos sus integrantes en tiempo real.", "Whatever is added or scheduled is saved per team, and all its members see it in real time."] },
   { key: "estados", re: /programad|parchad|aceptad|estado|scheduled|patched|accepted|status/, term: ["Programado, parchado y aceptado", "Scheduled, patched and accepted"],
     que: ["Decisiones del equipo sobre cada vulnerabilidad. Se guardan en Supabase y todos las ven al instante.", "The team's decisions on each vulnerability. They're stored in Supabase and everyone sees them instantly."],
     op: ["Programa una ventana con fecha, márcala como parchada al terminar o acepta el riesgo si no aplica.", "Schedule a window with a date, mark it patched when done, or accept the risk if it doesn't apply."] },
@@ -116,25 +128,38 @@ const GLOSS = [
   { key: "linea", re: /linea base|baseline/, term: ["Línea base", "Baseline"],
     que: ["Pronóstico simple de referencia: «igual que el mes pasado» o «promedio de 3 meses».", "A simple reference forecast: “same as last month” or “3-month average”."],
     op: ["Si la red neuronal no le gana a la línea base, no se usa. Así se sabe si el modelo aporta.", "If the neural network doesn't beat the baseline, it isn't used. That's how you know the model adds value."] },
-  { key: "sync", re: /sincroniz|\bsync/, term: ["Sincronizar CISA + FIRST", "Sync CISA + FIRST"],
-    que: ["Vuelve a bajar KEV (CISA) y EPSS (FIRST) con una Edge Function de Supabase. También corre sola cada 6 horas.", "Re-downloads KEV (CISA) and EPSS (FIRST) with a Supabase Edge Function. It also runs on its own every 6 hours."],
-    op: ["Úsalo cuando salga un aviso nuevo y quieras verlo ya en la red.", "Use it when a new advisory comes out and you want to see it in the network right away."] },
+  { key: "sync", re: /sincroniz|\bsync|datos en vivo|live data|actualizar|\brefresh/, term: ["Datos en vivo y Actualizar", "Live data and Refresh"],
+    que: ["«Datos en vivo» dice cuándo se bajaron por última vez KEV (CISA) y EPSS (FIRST). Una Edge Function de Supabase los actualiza sola cada 6 horas.", "“Live data” shows when KEV (CISA) and EPSS (FIRST) were last downloaded. A Supabase Edge Function refreshes them every 6 hours."],
+    op: ["«Actualizar» los trae en ese momento; úsalo cuando salga un aviso nuevo. Todo el equipo ve el cambio.", "“Refresh” pulls them right now; use it when a new advisory comes out. The whole team sees the change."] },
 ];
 const glossAnswer = (g) => `<b>${L(g.term)}</b><p style="margin:6px 0">${L(g.que)}</p><div class="why" style="color:#bff6ff"><b>${tr("En la operación:", "In operations:")}</b> ${L(g.op)}</div>`;
 
 // intenciones, en los dos idiomas
 const RX = {
-  define: /(que es|que son|que significa|que quiere decir|explica|para que sirve|what is|what are|what does|meaning|explain|define)/,
-  guide: /(no se|ni idea|no tengo idea|no sabemos|guia|guiame|empezar|guide me|dont know|don t know|no idea|not sure|walk me)/,
-  team: /(mi equipo|nuevo inventario|crear inventario|crear el inventario|my team|new inventory|create inventory|create my)/,
+  define: /(\bque es\b|\bque son\b|que significa|que quiere decir|explica|para que sirve|what is|what are|what s\b|whats\b|what does|meaning|explain|define)/,
+  guide: /(\bno se\b|ni idea|no tengo idea|no sabemos|guia|guiame|empezar|guide me|dont know|don t know|no idea|not sure|walk me)/,
+  team: /(crear (el |un |mi )?inventario|nuevo inventario|inventario nuevo|nuevo equipo|new inventory|new team|create (a |an |the |my |our )?(new )?(team|inventory))/,
   first: /(primero|prioridad|urgente|parch|first|priorit|urgent|\bpatch)/,
-  recent: /(hoy|reciente|semana|nuevo|nueva|ultim|ahora|afecta|today|recent|this week|latest|affect)/,
+  recent: /(\bhoy\b|reciente|semana|nuevo|nueva|ultim|ahora|afecta|today|recent|this week|latest|affect)/,
   next: /(proxim|viene|pronostico|futuro|predic|mes que|next month|coming|forecast|future|predict|upcoming)/,
-  overdue: /(venc|limite|atrasad|tarde|overdue|deadline|late|past due)/,
+  overdue: /(venc|limite|atrasad|tarde|overdue|deadline|\blate\b|past due)/,
   ransom: /ransom/,
   internet: /(internet|expuest|exposed|facing)/,
   summary: /(resumen|como estamos|estado|summary|status|overview|how are we)/,
 };
+// «¿qué es…?» / "what is…?" busca en el glosario, salvo que pregunten por sus propios datos
+// («¿a qué estamos expuestos?», "what are we exposed to?"); «qué significa» / "what does… mean" siempre es definición
+const STRONG_DEFINE = /(que significa|que quiere decir|para que sirve|explica|what does|meaning|explain|define)/;
+const PERSONAL = /\b(i|we|my|our|us|me|tengo|tenemos|estamos|mi|mis|nuestro|nuestra|nuestros|nuestras|nos)\b/;
+function termAsked(t) {
+  if (!RX.define.test(t)) return null;
+  if (!STRONG_DEFINE.test(t) && PERSONAL.test(t) && ["first", "recent", "next", "overdue", "ransom", "internet", "summary"].some((k) => RX[k].test(t))) return null;
+  return GLOSS.find((x) => x.re.test(t)) || null;
+}
+// el nombre de invitado queda guardado en el idioma con que se entró: mostrarlo en el idioma actual
+const userName = () => { const n = window.USER_NAME || ""; return /^(invitado|guest)$/i.test(n) ? tr("Invitado", "Guest") : n; };
+// prefijo del nombre de cada activo nuevo, en el idioma de quien lo agrega
+const ASSET_EN = { correo: "email", servidores: "servers", usuarios: "computers", red: "network" };
 
 const msgs = $("msgs");
 const chat = { area: -1, sel: new Map(), pending: null, awaitingTeam: false, greeted: false, mode: "preguntar" };
@@ -180,7 +205,7 @@ function showArea(i) {
 async function addItems(items, why) {
   const rows = items.filter((x) => !inInventory(x.vendor, x.product)).map((x) => {
     const a = AREAS.find((z) => z.id === x.area) || AREAS[3];
-    return { team: TEAM, asset: `${a.id}-${slug(x.product || x.vendor)}`, vendor: x.vendor, product: x.product, exposure: a.exp, criticality: a.crit };
+    return { team: TEAM, asset: `${(LANG === "en" && ASSET_EN[a.id]) || a.id}-${slug(x.product || x.vendor)}`, vendor: x.vendor, product: x.product, exposure: a.exp, criticality: a.crit };
   });
   if (!rows.length) { bot(tr("Eso ya estaba en el inventario.", "That was already in the inventory.")); return 0; }
   const { error } = await sb.from("inventory").insert(rows);
@@ -228,12 +253,12 @@ function answer(text) {
   const isQ = /\?|^(que|qué|como|cual|estoy|estamos|me |nos |hay|tengo|tenemos algo|what|how|which|am i|are we|do we|is |are |does)/.test(text.trim().toLowerCase());
   const steps0 = [read(text)];
   if (chat.awaitingTeam) {
-    chat.awaitingTeam = false; const s = slug(text) || "mi-equipo";
+    chat.awaitingTeam = false; const s = slug(text) || tr("mi-equipo", "my-team");
     bot(tr(`Creando el inventario del equipo <b>${esc(s)}</b>…`, `Creating the inventory for team <b>${esc(s)}</b>…`));
     setTimeout(() => (window.switchTeam ? window.switchTeam(s) : (location.search = "?equipo=" + encodeURIComponent(s))), 700); return;
   }
-  if (RX.define.test(t)) {
-    const g = GLOSS.find((x) => x.re.test(t));
+  {
+    const g = termAsked(t);
     if (g) return bot(glossAnswer(g), { steps: [...steps0, tr(`Busqué «${L(g.term)}» en el glosario del radar`, `Looked up “${L(g.term)}” in the radar glossary`)], opts: [{ label: tr("Ver en la ayuda", "Open in help"), act: "help|" + g.key }] });
   }
   if (RX.guide.test(t)) return showArea(0);
@@ -369,8 +394,9 @@ function renderTools() {
 function detectTags(text) {
   const t = norm(text); if (!t) { $("detect").innerHTML = ""; return; }
   const tags = [];
-  if (chat.mode === "preguntar") for (const [k, lab] of INTENT_LABEL) if (RX[k].test(t)) { tags.push(`<span class="tag i">${tr("Consulta", "Query")}: ${L(lab)}</span>`); break; }
-  const g = RX.define.test(t) && GLOSS.find((x) => x.re.test(t)); if (g) tags.push(`<span class="tag i">${tr("Término", "Term")}: ${esc(L(g.term).split(" · ")[0])}</span>`);
+  const g = termAsked(t);
+  if (chat.mode === "preguntar") for (const [k, lab] of INTENT_LABEL) if (k === "define" ? g : RX[k].test(t)) { tags.push(`<span class="tag i">${tr("Consulta", "Query")}: ${L(lab)}</span>`); break; }
+  if (g) tags.push(`<span class="tag i">${tr("Término", "Term")}: ${esc(L(g.term).split(" · ")[0])}</span>`);
   const r = interpret(text);
   for (const f of r.found.slice(0, 5)) tags.push(`<span class="tag p">${esc(f.vendor)} ${esc(f.product)} · ${kevFor(f.vendor, f.product).length} KEV${inInventory(f.vendor, f.product) ? tr(" · en inventario", " · in inventory") : ""}</span>`);
   for (const a of r.areas) { const ar = AREAS.find((x) => x.id === a); tags.push(`<span class="tag i">${tr("Área", "Area")}: ${esc(ar ? L(ar.label) : a)}</span>`); }
@@ -388,7 +414,7 @@ $("qchips").addEventListener("click", (e) => {
 renderTools();
 
 function greet() {
-  const who = window.USER_NAME ? ` ${esc(window.USER_NAME)}` : "";
+  const who = userName() ? ` ${esc(userName())}` : "";
   if (!inventory.length) {
     bot(tr(`Hola${who}. Tu equipo <b>${esc(TEAM)}</b> aún no tiene inventario. <b>No necesitas saber exactamente qué tienen:</b> te hago 7 preguntas por área y eliges, o me lo describes como puedas (por ejemplo: «tenemos una VPN Fortinet, correo en Office 365 y servidores Windows»).`,
       `Hi${who}. Your team <b>${esc(TEAM)}</b> has no inventory yet. <b>You don't need to know exactly what you have:</b> I'll ask 7 questions by area and you pick, or describe it however you can (for example: “we have a Fortinet VPN, email on Office 365 and Windows servers”).`),

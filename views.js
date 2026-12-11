@@ -10,6 +10,8 @@ const COLS = [
 const board = { prio: { alta: true, media: true, baja: false }, more: false, month: null };
 const fmtDate = (d) => (d ? new Date(d + (String(d).length === 10 ? "T12:00:00" : "")).toLocaleDateString(LOC(), { day: "numeric", month: "short" }) : "—");
 const actor = () => window.USER_NAME || tr("Invitado", "Guest");
+// quien decidió: «Invitado» / "Guest" se guarda en el idioma de quien lo hizo; se muestra en el idioma actual
+const whoLabel = (a) => (/^(invitado|guest)$/i.test(a || "") ? tr("Invitado", "Guest") : a);
 
 // una tarjeta por vulnerabilidad del inventario, con su última decisión
 function tasks() {
@@ -27,11 +29,13 @@ const prioOf = (s) => (s >= 70 ? "alta" : s >= 45 ? "media" : "baja");
 async function moveTask(cve, status, windowAt, note) {
   const row = { team: TEAM, cve_id: cve, status, window_at: status === "programado" ? windowAt : null, actor: actor(), note: note || null };
   const { error } = await sb.from("patch_actions").insert(row);
-  toast(error ? tr("No se pudo guardar: ", "Could not save: ") + error.message : `${cve}: ${stLabel(status) || tr("pendiente", "pending")} ${tr("· lo ve todo el equipo", "· the whole team sees it")}`);
+  toast(error ? tr("No se pudo guardar: ", "Could not save: ") + error.message : `${cve}: ${status === "pendiente" ? tr("pendiente", "pending") : stLabel(status)} ${tr("· lo ve todo el equipo", "· the whole team sees it")}`);
 }
 
 // diálogo para elegir la fecha de la ventana
+let dlgArgs = null; // para volver a pintarlo si cambian de idioma con el diálogo abierto
 function askWindow(cve, def, done) {
+  dlgArgs = { cve, done };
   const d = $("dlg");
   d.innerHTML = `<b>${tr("Programar ventana", "Schedule window")}</b><div class="mut" style="margin:4px 0 10px">${cve}</div>
     <label class="why">${tr("Fecha de la ventana de mantenimiento", "Maintenance window date")}</label><input type="date" id="dlgDate" value="${def}">
@@ -53,7 +57,7 @@ function renderBoard() {
     <span class="mut">${tr("Pendientes:", "Pending:")}</span>${P.map(([k, lab, c]) => `<span class="chip ${board.prio[k] ? "" : "off"}" data-prio="${k}"><i class="dot" style="background:${c};color:${c}"></i>${L(lab)}</span>`).join("")}</div>`;
   const card = (t) => {
     const s = t.best.score, col = colorFor(s, t.col === "pendiente" ? null : t.col), od = daysTo(t.v.due_date) < 0 && t.col === "pendiente";
-    const meta = t.act && t.col !== "pendiente" ? `<div class="kmeta">${t.col === "programado" ? `🗓 ${fmtDate(t.act.window_at)} · ` : ""}${esc(t.act.actor || tr("alguien del equipo", "a teammate"))} · ${fmtDate(t.act.created_at)}${t.act.note ? `<br>“${esc(t.act.note)}”` : ""}</div>` : "";
+    const meta = t.act && t.col !== "pendiente" ? `<div class="kmeta">${t.col === "programado" ? `🗓 ${fmtDate(t.act.window_at)} · ` : ""}${esc(whoLabel(t.act.actor) || tr("alguien del equipo", "a teammate"))} · ${fmtDate(t.act.created_at)}${t.act.note ? `<br>“${esc(t.act.note)}”` : ""}</div>` : "";
     return `<div class="kcard" draggable="true" data-cve="${t.v.cve_id}" style="--c:${col}"><div class="ktop"><b>${t.v.cve_id}</b><span class="kscore">${s.toFixed(0)}</span></div>
       <div class="ell mut">${esc(t.v.vendor)} ${esc(t.v.product)}</div><div class="ell" style="font-size:12px">${[...t.assets].map(esc).join(", ")}</div>
       <div class="kfoot">EPSS ${pct(t.v.epss)}${t.v.ransomware === "Known" ? ` · <span style="color:${C.red}">ransomware</span>` : ""}${od ? ` · <span style="color:${C.red}">${tr("vencida", "overdue")}</span>` : ""}</div>${meta}</div>`;
@@ -92,7 +96,7 @@ function renderCalendar() {
   $("view").innerHTML = `<div class="vhead"><b>${tr("Calendario de ventanas", "Maintenance calendar")}</b>
     <button id="calPrev">‹</button><b style="min-width:130px;text-align:center;text-transform:capitalize">${m.toLocaleDateString(LOC(), { month: "long", year: "numeric" })}</b><button id="calNext">›</button><button id="calToday">${tr("Hoy", "Today")}</button>
     <div class="sp"></div><span class="cev win" style="cursor:default">${tr("ventana programada", "scheduled window")} · ${sched}</span><span class="cev due" style="cursor:default">${tr("fecha límite CISA (pendiente)", "CISA due date (pending)")}</span>
-    ${overdue ? `<span class="pill" style="color:${C.red}">${overdue} ${tr("vencidas sin programar", "overdue, unscheduled")}</span>` : ""}</div>
+    ${overdue ? `<span class="pill" style="color:${C.red}">${overdue} ${tr(overdue === 1 ? "vencida sin programar" : "vencidas sin programar", "overdue, unscheduled")}</span>` : ""}</div>
     <div class="why" style="margin:0 0 8px">${tr("Arrastra una ventana a otro día para reprogramarla. Programa nuevas desde el Tablero o el detalle de una vulnerabilidad.", "Drag a window to another day to reschedule it. Schedule new ones from the Board or a vulnerability's details.")}</div>
     <div class="cgrid">${wd.map((w) => `<div class="cwd">${w}</div>`).join("")}${cells}</div>`;
   $("calPrev").onclick = () => { board.month = new Date(y, mo - 1, 1); renderCalendar(); };
@@ -133,4 +137,10 @@ $("view").addEventListener("drop", (e) => {
     else moveTask(cve, st);
   } else if (day) moveTask(cve, "programado", day.dataset.day, null);
 });
-langHooks.push(() => window.renderViews());
+langHooks.push(() => {
+  window.renderViews();
+  if ($("dlg").classList.contains("open") && dlgArgs) {
+    const date = $("dlgDate").value, note = $("dlgNote").value;
+    askWindow(dlgArgs.cve, date, dlgArgs.done); $("dlgNote").value = note;
+  }
+});

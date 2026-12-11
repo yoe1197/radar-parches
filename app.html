@@ -227,6 +227,7 @@
     <button id="sync" class="pri"></button>
     <div class="pop" id="livePop"></div>
   </div>
+  <div class="userChip" id="userChip" tabindex="0" aria-label="Cuenta / Account"></div>
 </header>
 <div id="axesBar" class="glass"><b data-en="Axes">Ejes</b> X <select id="ax"></select> Y <select id="ay"></select> Z <select id="az"></select></div>
 
@@ -263,7 +264,7 @@
 </aside>
 
 <aside id="right" class="glass">
-  <button class="closeDetail" id="closeDetail" aria-label="Cerrar">✕</button>
+  <button class="closeDetail" id="closeDetail" aria-label="Cerrar / Close">✕</button>
   <h2 data-en="Details">Detalle</h2>
   <div id="detail" class="mut" data-en="Click a node. Your team's assets are the glass polyhedra with cyan edges; each glass sphere is a vulnerability CISA confirms as exploited, and its size is the EPSS probability of exploitation in 30 days. Use the filters above to hide what gets in the way.">Haz clic en un nodo. Los activos de tu equipo son los poliedros con aristas cian; cada esfera de vidrio es una vulnerabilidad que CISA confirma como explotada y su tamaño es la probabilidad EPSS de explotación en 30 días. Usa los filtros de arriba para quitar lo que estorba.</div>
 </aside>
@@ -287,6 +288,7 @@
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4/dist/tf.min.js" defer></script>
 <script src="i18n.js" defer></script>
+<script src="auth.js" defer></script>
 <script src="app.js" defer></script>
 <script src="asistente.js" defer></script>
 <script src="views.js" defer></script>

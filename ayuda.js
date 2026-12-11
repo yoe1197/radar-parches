@@ -1,14 +1,15 @@
 // Ayuda flotante (español / inglés): cómo se usa el radar, qué representa cada elemento
 // y glosario para quien es nuevo en seguridad.
 const STEPS = [
-  { t: ["Arma el inventario", "Build the inventory"], d: ["En «Asistente», cambia a «Agregar al inventario». Te guío por área o describes lo que usan con tus palabras; no hace falta saber versiones.", "In “Assistant”, switch to “Add to inventory”. I'll guide you by area or you describe what you use in your own words; no versions needed."], hl: "#paneChat", tab: "paneChat" },
-  { t: ["Revisa qué parchar primero", "Check what to patch first"], d: ["La pestaña «Prioridades» ordena lo pendiente de 0 a 100: arriba lo más urgente.", "The “Priorities” tab ranks pending items from 0 to 100: most urgent on top."], hl: '[data-tab="paneQueue"]', tab: "paneQueue" },
-  { t: ["Entiende el porqué", "Understand why"], d: ["Haz clic en un nodo de la red o en una fila. El panel «Detalle» explica de dónde sale su prioridad y qué pide CISA.", "Click a node in the network or a row. The “Details” panel explains where its priority comes from and what CISA requires."], hl: "#right" },
-  { t: ["Decide y avisa al equipo", "Decide and tell the team"], d: ["En el detalle de una vulnerabilidad: «Programar ventana» con fecha, «Marcar parchado» o «Aceptar riesgo». Todo el equipo lo ve al instante.", "In a vulnerability's details: “Schedule window” with a date, “Mark patched” or “Accept risk”. The whole team sees it instantly."], hl: "#right" },
-  { t: ["Quita lo que estorba", "Hide what gets in the way"], d: ["Los filtros de arriba ocultan tipos de nodo sin rehacer la red: deja solo lo alto, solo lo expuesto a internet o sube el EPSS mínimo.", "The filters above hide node types without rebuilding the network: keep only high, only internet-facing, or raise the minimum EPSS."], hl: "#filters" },
-  { t: ["Planea el próximo mes", "Plan next month"], d: ["La pestaña «Pronóstico» dice qué proveedores tienen más probabilidad de una nueva vulnerabilidad explotada y cuántas te tocarían.", "The “Forecast” tab shows which vendors are most likely to get a new exploited vulnerability and how many would hit you."], hl: '[data-tab="paneFc"]', tab: "paneFc" },
-  { t: ["Cambia la vista", "Change the view"], d: ["«Red» o «Ejes»: en ejes, las vulnerabilidades se acomodan por EPSS, recencia y prioridad, y puedes intercambiar cada eje.", "“Network” or “Axes”: in axes, vulnerabilities are placed by EPSS, recency and priority, and you can swap each axis."], hl: "#viewSeg" },
-  { t: ["Mantén los datos al día", "Keep the data fresh"], d: ["El indicador «Datos en vivo» dice cuándo se actualizó por última vez. «Actualizar» trae ya lo último de CISA y FIRST; también corre solo cada 6 horas.", "The “Live data” indicator shows when it was last updated. “Refresh” pulls the latest from CISA and FIRST right now; it also runs on its own every 6 hours."], hl: "#live" },
+  { t: ["Entra con cuenta o como invitado", "Sign in or enter as a guest"], d: ["Con cuenta, el radar recuerda tu equipo y lo que describes. Tu usuario está arriba a la derecha.", "With an account, the radar keeps your team and what you describe. Your user is at the top right."], hl: "#userChip", close: true },
+  { t: ["Arma el inventario", "Build the inventory"], d: ["En «Asistente» → «Agregar al inventario»: te guío por área o lo describes con tus palabras, sin versiones.", "In “Assistant” → “Add to inventory”: I guide you by area or you describe it in your own words, no versions needed."], hl: "#paneChat", tab: "paneChat" },
+  { t: ["Revisa qué parchar primero", "Check what to patch first"], d: ["«Prioridades» ordena lo pendiente de 0 a 100. Clic en una fila para ver el porqué.", "“Priorities” ranks pending items from 0 to 100. Click a row to see why."], hl: '[data-tab="paneQueue"]', tab: "paneQueue" },
+  { t: ["Decide", "Decide"], d: ["En el detalle: programar ventana, marcar parchado o aceptar riesgo. Todo el equipo lo ve al instante.", "In the details: schedule a window, mark patched or accept the risk. The whole team sees it instantly."], hl: "#right", view: "red", close: true },
+  { t: ["Mueve el trabajo en el Tablero", "Move work on the Board"], d: ["Arrastra tarjetas entre Pendiente, Programado, Parchado y Riesgo aceptado. Cada una dice quién la movió.", "Drag cards between Pending, Scheduled, Patched and Risk accepted. Each one shows who moved it."], hl: "#viewPanel", view: "tablero", close: true },
+  { t: ["Agenda en el Calendario", "Plan on the Calendar"], d: ["Ventanas programadas (cian) y fechas límite de CISA de lo pendiente (rosa). Arrastra una ventana para reprogramarla.", "Scheduled windows (cyan) and CISA due dates of pending items (pink). Drag a window to reschedule it."], hl: "#viewPanel", view: "calendario", close: true },
+  { t: ["Explora la red o por ejes", "Explore the network or by axes"], d: ["«Red» muestra cómo se conectan tus activos con lo explotado; «Ejes» acomoda por EPSS, recencia y prioridad. Los filtros ocultan lo que estorba.", "“Network” shows how your assets connect to what's exploited; “Axes” places items by EPSS, recency and priority. Filters hide what gets in the way."], hl: "#axesBar", view: "ejes", close: true },
+  { t: ["Planea el próximo mes", "Plan next month"], d: ["«Pronóstico» dice qué proveedores probablemente tengan algo nuevo explotado y cuánto te tocaría.", "“Forecast” shows which vendors will likely get something newly exploited and how much would hit you."], hl: '[data-tab="paneFc"]', tab: "paneFc" },
+  { t: ["Datos en vivo e idioma", "Live data and language"], d: ["«Datos en vivo» dice cuándo se actualizó; «Actualizar» trae ya lo último de CISA y FIRST (también corre solo cada 6 h). ES / EN cambia el idioma.", "“Live data” shows when it was last updated; “Refresh” pulls the latest from CISA and FIRST now (it also runs every 6 h). ES / EN switches the language."], hl: "#live", close: true },
 ];
 const LEGEND = [
   [["Poliedro de vidrio con aristas cian", "Glass polyhedron with cyan edges"], ["Un activo de tu equipo (servidor, VPN, correo…). Su tamaño crece con las vulnerabilidades que le aplican.", "An asset of your team (server, VPN, email…). It grows with the vulnerabilities that apply to it."], "#e8fff6"],
@@ -21,6 +22,8 @@ const LEGEND = [
   [["Nodo pequeño verde agua", "Small teal node"], ["Patrón de ataque (CWE) que une vulnerabilidades parecidas.", "Attack pattern (CWE) linking similar vulnerabilities."], "#5eead4"],
   [["Partículas que viajan por una línea", "Particles traveling along a line"], ["Prioridad alta sin decisión del equipo todavía.", "High priority with no team decision yet."], "#00ff9c"],
   [["Tamaño de la esfera", "Sphere size"], ["Probabilidad EPSS de explotación en 30 días: más grande, más probable.", "EPSS probability of exploitation in 30 days: bigger means more likely."], "#3ecf8e"],
+  [["Bloque cian en el Calendario", "Cyan block in the Calendar"], ["Ventana de mantenimiento programada: qué CVE y en qué activo.", "Scheduled maintenance window: which CVE on which asset."], "#22d3ee"],
+  [["Contorno rosa en el Calendario", "Pink outline in the Calendar"], ["Fecha límite de CISA de algo que sigue pendiente.", "CISA due date of something still pending."], "#ff2d6f"],
 ];
 
 let helpTab = "como";
@@ -50,13 +53,19 @@ document.querySelectorAll("#help .tab").forEach((t) => (t.onclick = () => { help
 $("helpBody").addEventListener("click", (e) => {
   const b = e.target.closest("[data-show]"); if (!b) return;
   const s = STEPS[+b.dataset.show];
+  if (s.view && typeof setView === "function") setView(s.view);
   if (s.tab) document.querySelector(`#left .tab[data-tab="${s.tab}"]`)?.click();
   const el = document.querySelector(s.hl); if (!el) return;
-  if (["#right", "#viewSeg", "#live"].includes(s.hl)) $("help").classList.remove("open");
+  if (s.close) $("help").classList.remove("open");
   el.classList.add("hl"); setTimeout(() => el.classList.remove("hl"), 2600);
 });
 // cualquier término subrayado en la app abre su explicación
 document.addEventListener("click", (e) => { const t = e.target.closest(".term"); if (t) { e.stopPropagation(); window.openHelp("glosario", t.dataset.term); } });
 // primera visita: señalar el botón de ayuda
 if (!localStorage.getItem("radar-ayuda-vista")) { setTimeout(() => { $("fab").classList.add("hl"); setTimeout(() => $("fab").classList.remove("hl"), 3500); }, 2500); localStorage.setItem("radar-ayuda-vista", "1"); }
-langHooks.push(() => { if ($("help").classList.contains("open")) renderHelp(); });
+langHooks.push(() => {
+  if (!$("help").classList.contains("open")) return;
+  const q = $("glq")?.value; // conservar la búsqueda del glosario
+  renderHelp();
+  if (q && $("glq")) { $("glq").value = q; $("glq").dispatchEvent(new Event("input")); }
+});
