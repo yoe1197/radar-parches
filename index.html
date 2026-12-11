@@ -59,6 +59,34 @@
   .axes{display:flex;gap:4px;align-items:center;color:var(--mut);font-size:12px}
   #toast{position:fixed;bottom:58px;left:50%;transform:translateX(-50%);padding:8px 14px;z-index:9;display:none}
   .range{display:inline-flex;align-items:center;gap:6px}.range input{width:90px;padding:0;accent-color:var(--sb)}
+  /* apoyos del asistente */
+  .tools{padding:8px 10px 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+  .seg{display:flex;gap:3px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:10px;padding:3px}
+  .seg span{flex:1;text-align:center;padding:4px 6px;border-radius:7px;cursor:pointer;font-size:12px;color:var(--mut)}
+  .seg span.act{background:rgba(62,207,142,.16);color:#d9fff0;box-shadow:0 0 12px rgba(62,207,142,.2)}
+  .ctx{display:flex;gap:5px;flex-wrap:wrap;font-size:11px}.ctx .pill{color:var(--mut)}
+  .qchips{display:flex;gap:5px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
+  .qchip{flex:none;padding:4px 9px;border-radius:99px;border:1px solid rgba(62,207,142,.3);background:rgba(62,207,142,.06);cursor:pointer;font-size:12px;white-space:nowrap}
+  .qchip:hover{background:rgba(62,207,142,.16);box-shadow:0 0 10px rgba(62,207,142,.25)}
+  .detect{display:flex;gap:5px;flex-wrap:wrap;min-height:0;font-size:11px}
+  .tag{padding:2px 8px;border-radius:6px;border:1px solid var(--line);background:rgba(255,255,255,.04)}
+  .tag.i{border-color:rgba(34,211,238,.5);color:#bff6ff}.tag.p{border-color:rgba(0,255,156,.5);color:#c9ffe9}.tag.n{color:var(--mut)}
+  .term{border-bottom:1px dotted rgba(34,211,238,.7);cursor:help}
+  /* ayuda */
+  #fab{position:fixed;right:18px;bottom:60px;z-index:8;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:18px;font-weight:700;
+    background:rgba(12,16,15,.6);backdrop-filter:blur(14px);border:1px solid rgba(0,255,156,.55);color:#c9ffe9;box-shadow:0 0 22px rgba(0,255,156,.35);cursor:pointer}
+  #fab:hover{box-shadow:0 0 30px rgba(0,255,156,.55)}
+  #fab span{position:absolute;right:54px;white-space:nowrap;font-size:12px;font-weight:500;padding:4px 9px;border-radius:8px;background:rgba(12,16,15,.8);border:1px solid var(--line);opacity:0;transition:opacity .15s;pointer-events:none}
+  #fab:hover span{opacity:1}
+  #help{position:fixed;top:76px;right:12px;bottom:110px;width:420px;z-index:7;display:none;flex-direction:column}
+  #help.open{display:flex}
+  #help .hb{flex:1;overflow:auto;padding:4px 16px 16px}
+  #help .hh{display:flex;align-items:center;gap:8px;padding:12px 14px 6px}
+  .step{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.step b.n{width:22px;height:22px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:11px;background:rgba(62,207,142,.15);border:1px solid rgba(62,207,142,.5)}
+  .gl{padding:9px 0;border-bottom:1px solid var(--line)}.gl h3{margin:0 0 3px;font-size:13px}.gl p{margin:2px 0;font-size:12px;color:#c6cbca}.gl .op{color:#bff6ff}
+  .gl.flash{background:rgba(34,211,238,.08);border-radius:8px;padding-left:8px}
+  .hl{outline:2px solid var(--neo)!important;box-shadow:0 0 0 6px rgba(0,255,156,.18),0 0 30px rgba(0,255,156,.45)!important;transition:box-shadow .2s}
+  .lg{display:grid;grid-template-columns:22px 1fr;gap:6px 10px;align-items:center;font-size:12px;margin:8px 0}
   @media (max-width:1100px){#filters{left:12px;right:12px;top:auto;bottom:56px}}
   @media (max-width:900px){#left{width:auto;right:12px;bottom:auto;height:45%}#right{top:auto;bottom:56px;left:12px;width:auto;max-height:35%}header .sub{display:none}}
 </style>
@@ -84,19 +112,25 @@
   <div class="tabs"><div class="tab act" data-tab="paneChat">Asistente</div><div class="tab" data-tab="paneQueue">Prioridades</div><div class="tab" data-tab="paneFc">Pronóstico</div></div>
   <section id="paneChat" class="pane act">
     <div id="msgs"></div>
-    <div class="composer"><input id="ask" placeholder="Pregunta o describe lo que usan, como puedas…"><button id="send" class="pri">Enviar</button></div>
+    <div class="tools">
+      <div class="seg" id="seg"><span data-mode="preguntar" class="act">Preguntar al radar</span><span data-mode="agregar">Agregar al inventario</span></div>
+      <div class="ctx" id="ctx"></div>
+      <div class="qchips" id="qchips"></div>
+      <div class="detect" id="detect"></div>
+    </div>
+    <div class="composer"><input id="ask" placeholder="Escribe tu pregunta o toca una opción de arriba"><button id="send" class="pri">Enviar</button></div>
   </section>
   <section id="paneQueue" class="pane">
     <h2>Buscar</h2>
     <input id="q" placeholder="CVE, producto, activo o patrón (FortiOS, CWE-78…)">
-    <h2>Qué parchar primero</h2>
+    <h2>Qué parchar primero <span class="term" data-term="prioridad">¿cómo se ordena?</span></h2>
     <div id="queue"></div>
   </section>
   <section id="paneFc" class="pane">
-    <h2>Próximo paso · siguientes 30 días</h2>
+    <h2>Próximo paso · siguientes 30 días <span class="term" data-term="pronostico">¿qué es?</span></h2>
     <div class="why">Probabilidad de que CISA confirme una nueva vulnerabilidad explotada de cada proveedor de tu stack (Poisson sobre su historial KEV, con más peso a los meses recientes).</div>
     <div id="forecast"></div>
-    <h2>Red neuronal LSTM · carga de parches</h2>
+    <h2>Red neuronal LSTM · carga de parches <span class="term" data-term="lstm">¿qué es?</span></h2>
     <canvas id="spark" width="640" height="180"></canvas>
     <div id="lstm" class="why">Entrenando en tu navegador…</div>
   </section>
@@ -109,6 +143,12 @@
 
 <div id="ticker" class="glass"><span class="mut">Explotadas recientemente (CISA KEV):</span></div>
 <div id="toast" class="glass"></div>
+<button id="fab" title="Ayuda">?<span>Cómo usar el radar</span></button>
+<aside id="help" class="glass">
+  <div class="hh"><b style="font-size:14px">Ayuda</b><div class="sp"></div><button id="helpClose">Cerrar</button></div>
+  <div class="tabs" style="padding:0 12px"><div class="tab act" data-htab="como">Cómo se usa</div><div class="tab" data-htab="red">Qué ves</div><div class="tab" data-htab="glosario">Glosario</div></div>
+  <div class="hb" id="helpBody"></div>
+</aside>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script type="importmap">{"imports":{"three":"https://esm.sh/three@0.180.0","three/":"https://esm.sh/three@0.180.0/"}}</script>
@@ -121,5 +161,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4/dist/tf.min.js" defer></script>
 <script src="app.js" defer></script>
 <script src="asistente.js" defer></script>
+<script src="ayuda.js" defer></script>
 </body>
 </html>

@@ -56,8 +56,61 @@ const SYN = [
   [/\bmikrotik\b/, { vendor: "MikroTik", product: "RouterOS", area: "red" }],
 ];
 
+// ---------- glosario: qué es y qué significa en la operación ----------
+const GLOSS = [
+  { key: "kev", re: /\bkev\b|known exploited|catalogo de cisa/, term: "KEV · vulnerabilidades explotadas conocidas",
+    que: "Catálogo de CISA (la agencia de ciberseguridad de EE. UU.) con las vulnerabilidades que atacantes reales ya están usando. Se actualiza a diario.",
+    op: "Si algo de tu inventario está en KEV, el riesgo no es teórico: hay ataques confirmados. Por eso este radar solo muestra vulnerabilidades de KEV." },
+  { key: "epss", re: /\bepss\b/, term: "EPSS · probabilidad de explotación",
+    que: "Probabilidad (de 0 a 100%) de que una vulnerabilidad se explote en los próximos 30 días. La calcula FIRST cada día con un modelo de aprendizaje automático.",
+    op: "Marca la urgencia: con EPSS alto, programa la ventana esta semana. En la red es el tamaño de la esfera." },
+  { key: "percentil", re: /percentil/, term: "Percentil EPSS",
+    que: "Qué porcentaje de todas las vulnerabilidades conocidas tiene un EPSS menor que esta.",
+    op: "Percentil 99% quiere decir que está entre el 1% más peligroso de todo lo conocido." },
+  { key: "cve", re: /\bcve\b/, term: "CVE",
+    que: "Identificador único de una vulnerabilidad: CVE-año-número.",
+    op: "Es el nombre con el que la buscas en el aviso del fabricante, en el parche o en el ticket del equipo." },
+  { key: "cwe", re: /\bcwe\b|patron/, term: "CWE · patrón de ataque",
+    que: "Tipo de debilidad (por ejemplo, inyección de comandos o autenticación rota). Muchas vulnerabilidades comparten patrón.",
+    op: "Si un patrón se está explotando hoy en otro producto, revisa tus activos con la misma debilidad: es una señal temprana. En la red son los nodos pequeños verde agua." },
+  { key: "ransomware", re: /ransom/, term: "Uso en ransomware",
+    que: "CISA reporta que la vulnerabilidad se ha usado en campañas de secuestro de datos.",
+    op: "Súbele prioridad: el impacto típico es información cifrada y operación detenida." },
+  { key: "vence", re: /fecha limite|vence|vencid/, term: "Fecha límite CISA",
+    que: "Plazo que CISA da a las agencias federales de EE. UU. para corregir cada vulnerabilidad de KEV.",
+    op: "Úsala como referencia de buena práctica: si ya pasó y sigue pendiente, el equipo va atrasado respecto al estándar." },
+  { key: "prioridad", re: /prioridad|calificacion|score/, term: "Prioridad (0 a 100)",
+    que: "Suma de cinco factores: EPSS (hasta 40), exposición a internet (20), criticidad del activo (15), uso en ransomware (15) y qué tan reciente es (10).",
+    op: "Ordena la fila de parches. 70 o más es alta (rosa neón), de 45 a 69 media (ámbar), menos es baja (gris)." },
+  { key: "exposicion", re: /exposicion|expuesto/, term: "Exposición",
+    que: "Si el activo se alcanza desde internet o solo desde la red interna.",
+    op: "Lo expuesto a internet se ataca primero; para llegar a un activo interno, el atacante ya tendría que estar dentro." },
+  { key: "criticidad", re: /criticidad|critico/, term: "Criticidad",
+    que: "Cuánto afecta a la operación si el activo falla: baja, importante o crítica.",
+    op: "La define el equipo. Se cambia en el detalle de cada activo." },
+  { key: "recent", re: /fuera de (tu|mi) stack|morad/, term: "Explotada fuera de tu stack",
+    que: "Vulnerabilidades que CISA agregó en los últimos 30 días y que no tocan tu inventario.",
+    op: "Es el contexto de lo que se ataca hoy. Si comparten patrón con tus activos, revísalos." },
+  { key: "estados", re: /programad|parchad|aceptad|estado/, term: "Programado, parchado y aceptado",
+    que: "Decisiones del equipo sobre cada vulnerabilidad. Se guardan en Supabase y todos las ven al instante.",
+    op: "Programa una ventana con fecha, márcala como parchada al terminar o acepta el riesgo si no aplica." },
+  { key: "pronostico", re: /pronostico|poisson|probabilidad a 30|proximo paso/, term: "Probabilidad a 30 días por proveedor",
+    que: "Modelo de Poisson con las vulnerabilidades de cada proveedor que entraron a KEV cada mes, dando más peso a lo reciente.",
+    op: "Indica dónde conviene reservar ventanas de mantenimiento el próximo mes." },
+  { key: "lstm", re: /lstm|red neuronal/, term: "Red neuronal LSTM",
+    que: "Red neuronal para series de tiempo. Se entrena en tu navegador con las altas mensuales de KEV desde 2023 y se compara con dos líneas base; se usa el modelo con menor error.",
+    op: "Estima la carga de parches del mes; con la proporción de tu stack, cuántas te tocarían a ti." },
+  { key: "linea", re: /linea base/, term: "Línea base",
+    que: "Pronóstico simple de referencia: «igual que el mes pasado» o «promedio de 3 meses».",
+    op: "Si la red neuronal no le gana a la línea base, no se usa. Así se sabe si el modelo aporta." },
+  { key: "sync", re: /sincroniz/, term: "Sincronizar CISA + FIRST",
+    que: "Vuelve a bajar KEV (CISA) y EPSS (FIRST) con una Edge Function de Supabase. También corre sola cada 6 horas.",
+    op: "Úsalo cuando salga un aviso nuevo y quieras verlo ya en la red." },
+];
+const glossAnswer = (g) => `<b>${g.term}</b><p style="margin:6px 0">${g.que}</p><div class="why" style="color:#bff6ff"><b>En la operación:</b> ${g.op}</div>`;
+
 const msgs = $("msgs");
-const chat = { area: -1, sel: new Map(), pending: null, awaitingTeam: false, greeted: false };
+const chat = { area: -1, sel: new Map(), pending: null, awaitingTeam: false, greeted: false, mode: "preguntar" };
 const kevFor = (vendor, product) => vulns.filter((v) => matches({ vendor, product }, v));
 const inInventory = (vendor, product) => inventory.some((i) => norm(i.vendor) === norm(vendor) && norm(i.product) === norm(product));
 const slug = (s) => norm(s).replace(/ /g, "-").slice(0, 24);
@@ -89,6 +142,7 @@ function showArea(i) {
   opts.push({ label: "<b>Listo, siguiente</b>", act: "done" }, { label: "No tenemos / no sé", act: "skip" });
   if (a.cloud) opts.splice(opts.length - 2, 0, { label: "En la nube (Microsoft 365 / Google)", act: "cloud" });
   bot(`<b>${i + 1} de ${AREAS.length}.</b> ${a.q}<div class="why">${a.hint}</div><div class="why">Marca los que tengan (puedes elegir varios) o descríbelo abajo con tus palabras.</div>`, { opts });
+  renderTools();
 }
 async function addItems(items, why) {
   const rows = items.filter((x) => !inInventory(x.vendor, x.product)).map((x) => {
@@ -104,7 +158,7 @@ async function addItems(items, why) {
   return rows.length;
 }
 async function finishGuide() {
-  chat.area = -1;
+  chat.area = -1; renderTools();
   setTimeout(() => {
     const top = pendientes().slice(0, 3);
     bot(`Listo. Tu radar tiene <b>${inventory.length}</b> activos y <b>${exposure.length}</b> exposiciones a vulnerabilidades que ya se explotan. Lo primero que yo parcharía:` + top.map(cveRow).join(""),
@@ -142,7 +196,11 @@ function answer(text) {
     chat.awaitingTeam = false; const s = slug(text) || "mi-equipo";
     bot(`Creando el inventario del equipo <b>${esc(s)}</b>…`); setTimeout(() => (location.search = "?equipo=" + encodeURIComponent(s)), 700); return;
   }
-  if (/(no se|ni idea|no tengo idea|no sabemos|guia|guiame|ayuda|empezar)/.test(t)) return showArea(0);
+  if (/(que es|que son|que significa|que quiere decir|explica|para que sirve)/.test(t)) {
+    const g = GLOSS.find((x) => x.re.test(t));
+    if (g) return bot(glossAnswer(g), { steps: [...steps0, `Busqué «${g.term}» en el glosario del radar`], opts: [{ label: "Ver en la ayuda", act: "help|" + g.key }] });
+  }
+  if (/(no se|ni idea|no tengo idea|no sabemos|guia|guiame|empezar)/.test(t)) return showArea(0);
   if (/(mi equipo|nuevo inventario|crear inventario|crear el inventario)/.test(t)) { chat.awaitingTeam = true; return bot("¿Cómo se llama tu equipo? Creo un inventario vacío solo para ustedes y te guío desde cero."); }
   if (!inventory.length && !/(primero|prioridad|hoy|semana|proxim|pronostico)/.test(t)) return describe(text, steps0);
 
@@ -217,7 +275,11 @@ function describe(text, steps0, isQ) {
 function send(text) {
   text = (text || "").trim(); if (!text) return;
   me(text); $("ask").value = "";
-  try { answer(text); } catch (e) { bot("Algo falló al responder: " + esc(e.message)); }
+  try {
+    if (chat.mode === "agregar" && !chat.awaitingTeam && !/(guia|guiame|no se|ni idea)/.test(norm(text))) describe(text, [`Leí: «${esc(text)}»`], false);
+    else answer(text);
+  } catch (e) { bot("Algo falló al responder: " + esc(e.message)); }
+  renderTools(); $("detect").innerHTML = "";
 }
 $("send").onclick = () => send($("ask").value);
 $("ask").addEventListener("keydown", (e) => { if (e.key === "Enter") send($("ask").value); });
@@ -230,10 +292,58 @@ msgs.addEventListener("click", async (ev) => {
   else if (act === "skip") { bot("Sin problema, lo dejamos pendiente."); showArea(chat.area + 1); }
   else if (act === "cloud") { bot("Perfecto: el servidor de correo lo parcha el proveedor. Lo que sí les toca es Office y los navegadores; eso lo vemos en «computadoras del personal»."); showArea(chat.area + 1); }
   else if (act === "toggle") { o.classList.toggle("sel"); chat.pending[+a1]._off = !o.classList.contains("sel"); }
+  else if (act === "help") { window.openHelp && window.openHelp("glosario", a1); }
   else if (act === "addpending") { const items = (chat.pending || []).filter((x) => !x._off); chat.pending = null; if (items.length) await addItems(items); }
 });
 
+
+// ---------- apoyos arriba del campo: modo, contexto, atajos y lo que el radar va entendiendo ----------
+const QUICK = {
+  preguntar: [
+    ["¿Qué parcho primero?", "send"], ["¿Me afecta lo de esta semana?", "send", "¿Me afecta lo explotado esta semana?"], ["¿Qué viene el próximo mes?", "send"],
+    ["¿Qué está vencido?", "send"], ["Ransomware", "send", "¿Qué tengo con ransomware?"], ["Expuesto a internet", "send", "¿Qué tengo expuesto a internet?"],
+    ["Resumen", "send", "¿Cómo estamos? resumen"], ["¿Qué es EPSS?", "send"], ["¿Qué es KEV?", "send"], ["¿Cómo se calcula la prioridad?", "send", "¿Qué es la prioridad?"],
+  ],
+  agregar: [
+    ["Guíame paso a paso", "send", "guíame"], ...AREAS.map((a, i) => [a.id === "vpn" ? "VPN / acceso remoto" : a.id === "dev" ? "Desarrollo" : a.id === "usuarios" ? "Computadoras" : a.id === "red" ? "Red" : a.id[0].toUpperCase() + a.id.slice(1), "area", String(i)]),
+    ["Ejemplo de descripción", "fill", "Tenemos una VPN Fortinet, correo en Office 365 y servidores con Windows y VMware"],
+  ],
+};
+const INTENTS = [
+  [/(que es|que son|que significa|explica)/, "Explicar un término"], [/(primero|prioridad|urgente|parch)/, "Prioridades"], [/(hoy|reciente|semana|nuev|ultim|afecta)/, "Explotado reciente"],
+  [/(proxim|viene|pronostico|futuro|predic)/, "Pronóstico"], [/(venc|limite|atrasad)/, "Vencidas"], [/ransom/, "Ransomware"], [/(internet|expuest)/, "Exposición"],
+];
+function renderTools() {
+  document.querySelectorAll("#seg span").forEach((x) => x.classList.toggle("act", x.dataset.mode === chat.mode));
+  const pend = typeof pendientes === "function" ? pendientes().length : 0;
+  $("ctx").innerHTML = `<span class="pill">Equipo: ${esc(TEAM)}</span><span class="pill">${inventory.length} activos</span><span class="pill">${pend} pendientes</span>` +
+    (chat.area >= 0 ? `<span class="pill" style="color:#c9ffe9;border-color:rgba(0,255,156,.5)">Guía: paso ${chat.area + 1} de ${AREAS.length}</span>` : "");
+  $("qchips").innerHTML = QUICK[chat.mode].map(([lab, kind, val]) => `<span class="qchip" data-k="${kind}" data-v="${esc(val || lab)}">${esc(lab)}</span>`).join("");
+  $("ask").placeholder = chat.mode === "agregar" ? "Describe lo que usan, aunque no sepas versiones (ej.: «VPN Fortinet y servidores Windows»)" : "Pregunta al radar o toca un atajo de arriba";
+}
+function detectTags(text) {
+  const t = norm(text); if (!t) { $("detect").innerHTML = ""; return; }
+  const tags = [];
+  if (chat.mode === "preguntar") for (const [re, lab] of INTENTS) if (re.test(t)) { tags.push(`<span class="tag i">Consulta: ${lab}</span>`); break; }
+  const g = /(que es|que son|que significa|explica)/.test(t) && GLOSS.find((x) => x.re.test(t)); if (g) tags.push(`<span class="tag i">Término: ${esc(g.term.split(" · ")[0])}</span>`);
+  const r = interpret(text);
+  for (const f of r.found.slice(0, 5)) tags.push(`<span class="tag p">${esc(f.vendor)} ${esc(f.product)} · ${kevFor(f.vendor, f.product).length} KEV${inInventory(f.vendor, f.product) ? " · en inventario" : ""}</span>`);
+  for (const a of r.areas) tags.push(`<span class="tag i">Área: ${esc(a)}</span>`);
+  if (!tags.length) tags.push(`<span class="tag n">Aún no reconozco marcas ni una consulta; sigue escribiendo o toca un atajo</span>`);
+  $("detect").innerHTML = tags.join("");
+}
+let detT; $("ask").addEventListener("input", (e) => { clearTimeout(detT); detT = setTimeout(() => detectTags(e.target.value), 140); });
+$("seg").addEventListener("click", (e) => { const m = e.target.closest("[data-mode]"); if (!m) return; chat.mode = m.dataset.mode; renderTools(); detectTags($("ask").value); $("ask").focus(); });
+$("qchips").addEventListener("click", (e) => {
+  const c = e.target.closest(".qchip"); if (!c) return;
+  if (c.dataset.k === "send") send(c.dataset.v);
+  else if (c.dataset.k === "area") { showArea(+c.dataset.v); renderTools(); }
+  else if (c.dataset.k === "fill") { $("ask").value = c.dataset.v; detectTags(c.dataset.v); $("ask").focus(); }
+});
+renderTools();
+
 window.onRadarData = () => {
+  renderTools();
   if (chat.greeted) return; chat.greeted = true;
   if (!inventory.length) {
     bot(`Tu equipo <b>${esc(TEAM)}</b> aún no tiene inventario. <b>No necesitas saber exactamente qué tienen:</b> te hago 7 preguntas por área y eliges, o me lo describes como puedas (por ejemplo: «tenemos una VPN Fortinet, correo en Office 365 y servidores Windows»).`,

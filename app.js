@@ -31,6 +31,8 @@ const recency = (v) => Math.exp(-Math.max(0, daysSince(v.date_added)) / 365);
 const norm = (s) => (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const $ = (id) => document.getElementById(id);
+// término con explicación: al hacer clic abre la ayuda en esa entrada del glosario
+const T = (key, label) => `<span class="term" data-term="${key}">${label}</span>`;
 const pct = (x) => (x == null ? "—" : (x * 100).toFixed(x < 0.1 ? 1 : 0) + "%");
 
 function toast(msg, ms = 2600) { const t = $("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(t._h); t._h = setTimeout(() => (t.style.display = "none"), ms); }
@@ -281,8 +283,8 @@ function select(n, move) {
     const inv = n.ref, ex = exposure.filter((e) => e.inv.id === inv.id);
     const top = ex.slice(0, 5);
     D.innerHTML = `<div style="font-size:16px;font-weight:600">${esc(inv.asset)}</div><div class="mut">${esc(inv.vendor)} ${esc(inv.product)}</div>
-      <div class="kv"><div>Exposición</div><div>${inv.exposure === "internet" ? "Expuesto a internet" : "Red interna"}</div><div>Criticidad</div><div>${["", "Baja", "Importante", "Crítica"][inv.criticality]}</div>
-      <div>KEV que aplican</div><div>${ex.length}</div><div>Pendientes</div><div>${ex.filter((e) => !e.status).length}</div></div>
+      <div class="kv"><div>${T("exposicion", "Exposición")}</div><div>${inv.exposure === "internet" ? "Expuesto a internet" : "Red interna"}</div><div>${T("criticidad", "Criticidad")}</div><div>${["", "Baja", "Importante", "Crítica"][inv.criticality]}</div>
+      <div>${T("kev", "KEV que aplican")}</div><div>${ex.length}</div><div>Pendientes</div><div>${ex.filter((e) => !e.status).length}</div></div>
       <h2>Lo más urgente</h2>${top.map((e) => `<div class="row" data-id="c:${e.v.cve_id}"><i class="dot" style="background:${colorFor(e.score, e.status)}"></i><div class="grow ell">${e.v.cve_id} <span class="mut">${esc(e.v.name || "")}</span></div><div class="num">${e.score.toFixed(0)}</div></div>`).join("")}
       <div class="acts"><button id="expAsset">${inv.exposure === "internet" ? "Es de red interna" : "Está expuesto a internet"}</button>
       <select id="critAsset" style="width:auto"><option value="3">Crítico</option><option value="2">Importante</option><option value="1">Bajo</option></select>
@@ -299,14 +301,14 @@ function select(n, move) {
     const st = e ? statusOf(v.cve_id, null) || e.status : null;
     D.innerHTML = `<div style="font-size:16px;font-weight:600">${v.cve_id}</div><div class="mut">${esc(v.vendor)} ${esc(v.product)}</div>
       <p>${esc(v.name || "")}</p><p class="mut" style="font-size:12px">${esc(v.description || "")}</p>
-      <div class="kv"><div>EPSS (30 días)</div><div><b>${pct(v.epss)}</b> · percentil ${pct(v.percentile)}</div>
-      <div>En KEV desde</div><div>${v.date_added} (${Math.round(daysSince(v.date_added))} días)</div>
-      <div>Fecha límite CISA</div><div>${v.due_date || "—"}${daysTo(v.due_date) < 0 ? ' <span class="pill" style="color:' + C.red + '">vencida</span>' : ""}</div>
-      <div>Ransomware</div><div>${v.ransomware === "Known" ? '<span class="pill" style="color:' + C.red + '">usada en campañas</span>' : "No reportado"}</div>
-      <div>Patrón</div><div>${(v.cwes || []).map((w) => `${w} ${CWE[w] ? "· " + CWE[w] : ""}`).join("<br>") || "—"}</div>
+      <div class="kv"><div>${T("epss", "EPSS (30 días)")}</div><div><b>${pct(v.epss)}</b> · percentil ${pct(v.percentile)}</div>
+      <div>${T("kev", "En KEV desde")}</div><div>${v.date_added} (${Math.round(daysSince(v.date_added))} días)</div>
+      <div>${T("vence", "Fecha límite CISA")}</div><div>${v.due_date || "—"}${daysTo(v.due_date) < 0 ? ' <span class="pill" style="color:' + C.red + '">vencida</span>' : ""}</div>
+      <div>${T("ransomware", "Ransomware")}</div><div>${v.ransomware === "Known" ? '<span class="pill" style="color:' + C.red + '">usada en campañas</span>' : "No reportado"}</div>
+      <div>${T("cwe", "Patrón")}</div><div>${(v.cwes || []).map((w) => `${w} ${CWE[w] ? "· " + CWE[w] : ""}`).join("<br>") || "—"}</div>
       <div>Activos</div><div>${assets.map(esc).join(", ") || '<span class="mut">ninguno de tu stack</span>'}</div>
-      ${st ? `<div>Estado</div><div><span class="pill">${st}</span></div>` : ""}</div>
-      ${e ? `<h2>Por qué tiene prioridad ${e.score.toFixed(0)}</h2><div class="kv">${parts}</div>` : ""}
+      ${st ? `<div>${T("estados", "Estado")}</div><div><span class="pill">${st}</span></div>` : ""}</div>
+      ${e ? `<h2>Por qué tiene ${T("prioridad", "prioridad")} ${e.score.toFixed(0)}</h2><div class="kv">${parts}</div>` : ""}
       <h2>Acción que pide CISA</h2><div class="mut" style="font-size:12px">${esc(v.required_action || "—")}</div>
       ${e ? `<div class="acts"><input type="date" id="win" style="width:auto" value="${new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10)}">
       <button class="pri" data-act="programado">Programar ventana</button><button data-act="parchado">Marcar parchado</button><button data-act="aceptado">Aceptar riesgo</button></div>` : ""}`;
@@ -359,9 +361,9 @@ $("filters").addEventListener("click", (ev) => {
 });
 
 // ---------- pestañas ----------
-document.querySelectorAll(".tab").forEach((t) => (t.onclick = () => {
-  document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("act", x === t));
-  document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("act", p.id === t.dataset.tab));
+document.querySelectorAll("#left .tab").forEach((t) => (t.onclick = () => {
+  document.querySelectorAll("#left .tab").forEach((x) => x.classList.toggle("act", x === t));
+  document.querySelectorAll("#left .pane").forEach((p) => p.classList.toggle("act", p.id === t.dataset.tab));
 }));
 
 // ---------- sincronización en vivo ----------
