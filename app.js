@@ -92,6 +92,7 @@ const Graph = ForceGraph3D()($("graph"))
   .nodeColor((n) => n.color)
   .nodeOpacity(0.92)
   .nodeResolution(14)
+  .nodeRelSize(3)
   .linkColor((l) => l.color)
   .linkOpacity(0.35)
   .linkWidth((l) => l.w || 0)
@@ -116,12 +117,12 @@ function rebuild() {
 
   for (const inv of inventory) {
     const n = exposure.filter((e) => e.inv.id === inv.id).length;
-    add({ id: "a:" + inv.id, kind: "asset", ref: inv, val: 14 + Math.min(n, 30) / 2, color: C.asset,
+    add({ id: "a:" + inv.id, kind: "asset", ref: inv, val: 40 + Math.min(n, 60), color: C.asset,
       label: `<b>${esc(inv.asset)}</b><br>${esc(inv.vendor)} ${esc(inv.product)} · ${n} KEV` });
   }
   for (const [cve, e] of cveBest) {
     const v = e.v; v._score = e.score; v._crit = e.inv.criticality;
-    add({ id: "c:" + cve, kind: "cve", ref: v, best: e, val: 1.5 + 18 * (v.epss ?? 0), color: colorFor(e.score, e.status),
+    add({ id: "c:" + cve, kind: "cve", ref: v, best: e, val: 1 + 7 * (v.epss ?? 0), color: colorFor(e.score, e.status),
       label: `<b>${cve}</b> · prioridad ${e.score.toFixed(0)}<br>${esc(v.vendor)} ${esc(v.product)}<br>EPSS ${pct(v.epss)}` });
   }
   for (const e of exposure) links.push({ source: "a:" + e.inv.id, target: "c:" + e.v.cve_id, color: e.score >= 70 ? C.red : "#4b5553", w: e.score >= 70 ? 0.6 : 0, particles: e.score >= 70 && !e.status ? 2 : 0 });
@@ -130,7 +131,7 @@ function rebuild() {
   const recent = vulns.filter((v) => daysSince(v.date_added) <= 30 && !cveBest.has(v.cve_id));
   for (const v of recent) {
     v._score = 0; v._crit = 1;
-    add({ id: "c:" + v.cve_id, kind: "recent", ref: v, val: 1.5 + 18 * (v.epss ?? 0), color: C.pur,
+    add({ id: "c:" + v.cve_id, kind: "recent", ref: v, val: 1 + 7 * (v.epss ?? 0), color: C.pur,
       label: `<b>${v.cve_id}</b> · explotada hace ${Math.round(daysSince(v.date_added))} días<br>${esc(v.vendor)} ${esc(v.product)} (fuera de tu stack)` });
   }
   // patrones de ataque (CWE) que conectan tu stack con lo que se explota hoy
@@ -300,25 +301,33 @@ async function runLSTM() {
   const counts = Array.from({ length: end - start + 1 }, () => 0), mine = counts.slice();
   const stackCves = new Set(exposure.map((e) => e.v.cve_id));
   for (const v of vulns) { const k = monthKey(v.date_added) - start; if (k >= 0 && k < counts.length) { counts[k]++; if (stackCves.has(v.cve_id)) mine[k]++; } }
-  const W = 6, H = 6, max = Math.max(...counts), s = counts.map((x) => x / max);
-  const mk = (arr, from, to) => { const X = [], Y = []; for (let i = from; i + W < to; i++) { X.push(arr.slice(i, i + W).map((x) => [x])); Y.push([arr[i + W]]); } return [X, Y]; };
-  const [Xtr, Ytr] = mk(s, 0, s.length - H);
+  const W = 6, H = 6;
+  // cada ventana se normaliza por su propio nivel: la red aprende la forma, no la escala (aguanta la tendencia al alza)
+  const win = (i) => { const w = counts.slice(i - W, i), m = Math.max(1, w.reduce((a, b) => a + b, 0) / W); return { x: w.map((v) => [v / m]), m }; };
+  const X = [], Y = [];
+  for (let i = W; i < counts.length - H; i++) { const { x, m } = win(i); X.push(x); Y.push([counts[i] / m]); }
   const model = tf.sequential();
-  model.add(tf.layers.lstm({ units: 12, inputShape: [W, 1] }));
+  model.add(tf.layers.lstm({ units: 16, inputShape: [W, 1] }));
   model.add(tf.layers.dense({ units: 1 }));
-  model.compile({ optimizer: tf.train.adam(0.02), loss: "meanSquaredError" });
-  const xs = tf.tensor3d(Xtr), ys = tf.tensor2d(Ytr);
-  await model.fit(xs, ys, { epochs: 120, verbose: 0, callbacks: { onEpochEnd: (ep, l) => { if (ep % 20 === 0) box.textContent = `Entrenando LSTM en tu navegador… época ${ep}/120 · pérdida ${l.loss.toFixed(4)}`; } } });
-  const predAt = (i) => model.predict(tf.tensor3d([s.slice(i - W, i).map((x) => [x])])).dataSync()[0] * max;
-  const test = []; for (let i = s.length - H; i < s.length; i++) test.push({ i, real: counts[i], lstm: predAt(i), naive: counts[i - 1] });
-  const mae = (k) => test.reduce((a, t) => a + Math.abs(t.real - t[k]), 0) / test.length;
-  const next = predAt(s.length);
-  const share = mine.slice(-12).reduce((a, b) => a + b, 0) / Math.max(1, counts.slice(-12).reduce((a, b) => a + b, 0));
+  model.compile({ optimizer: tf.train.adam(0.01), loss: "meanSquaredError" });
+  const xs = tf.tensor3d(X), ys = tf.tensor2d(Y);
+  await model.fit(xs, ys, { epochs: 90, verbose: 0, callbacks: { onEpochEnd: (ep, l) => { if (ep % 15 === 0) box.textContent = `Entrenando LSTM en tu navegador… época ${ep}/90 · pérdida ${l.loss.toFixed(4)}`; } } });
   xs.dispose(); ys.dispose();
-  drawSpark(counts, test, next);
-  const mesSig = new Date(today.getFullYear(), today.getMonth() + 1, 1).toLocaleDateString("es-MX", { month: "long", year: "numeric" });
-  box.innerHTML = `Pronóstico para <b>${mesSig}</b>: <b style="color:${C.neo}">${next.toFixed(0)}</b> nuevas vulnerabilidades explotadas en KEV; con la proporción de tu stack en 12 meses (${pct(share)}), <b style="color:${C.neo}">≈ ${(next * share).toFixed(1)}</b> te tocarían a ti.<br>
-    Error en los últimos ${H} meses: LSTM <b>${mae("lstm").toFixed(1)}</b> vs. línea base "igual que el mes pasado" <b>${mae("naive").toFixed(1)}</b> vulnerabilidades/mes.`;
+  const predAt = (i) => { const { x, m } = win(i); return tf.tidy(() => model.predict(tf.tensor3d([x])).dataSync()[0]) * m; };
+  const test = [];
+  for (let i = counts.length - H; i < counts.length; i++) test.push({ i, real: counts[i], lstm: predAt(i), naive: counts[i - 1], prom3: (counts[i - 1] + counts[i - 2] + counts[i - 3]) / 3 });
+  const mae = (k) => test.reduce((a, t) => a + Math.abs(t.real - t[k]), 0) / test.length;
+  const errs = { lstm: mae("lstm"), naive: mae("naive"), prom3: mae("prom3") };
+  const n = counts.length;
+  const fc = { lstm: predAt(n), naive: counts[n - 1], prom3: (counts[n - 1] + counts[n - 2] + counts[n - 3]) / 3 };
+  const best = Object.keys(errs).sort((a, b) => errs[a] - errs[b])[0];
+  const names = { lstm: "LSTM", naive: "igual que el mes pasado", prom3: "promedio de 3 meses" };
+  const next = fc[best];
+  const share = mine.slice(-12).reduce((a, b) => a + b, 0) / Math.max(1, counts.slice(-12).reduce((a, b) => a + b, 0));
+  drawSpark(counts, test, fc.lstm);
+  const k = end + 1, mesSig = new Date(Math.floor(k / 12), k % 12, 1).toLocaleDateString("es-MX", { month: "long", year: "numeric" });
+  box.innerHTML = `Pronóstico para <b>${mesSig}</b> (modelo con menor error: <b>${names[best]}</b>): <b style="color:${C.neo}">${next.toFixed(0)}</b> nuevas vulnerabilidades explotadas en KEV; con la proporción de tu stack en 12 meses (${pct(share)}), <b style="color:${C.neo}">≈ ${(next * share).toFixed(1)}</b> te tocarían a ti.<br>
+    Error medio en los últimos ${H} meses (vulnerabilidades/mes): LSTM <b>${errs.lstm.toFixed(1)}</b> · igual que el mes pasado <b>${errs.naive.toFixed(1)}</b> · promedio 3 meses <b>${errs.prom3.toFixed(1)}</b>. LSTM sola: ${fc.lstm.toFixed(0)}.`;
 }
 function drawSpark(counts, test, next) {
   const cv = $("spark"), g = cv.getContext("2d"), Wd = cv.width, Ht = cv.height, n = counts.length + 1, mx = Math.max(...counts, next) * 1.1;
